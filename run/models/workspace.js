@@ -3849,11 +3849,11 @@ module.exports = (sequelize, DataTypes) => {
   }, {
     hooks: {
         afterCreate(workspace, options) {
-            const afterCreateFn = () => {
-                const analytics = new Analytics();
-                analytics.track(workspace.userId, 'workspace:workspace_create');
-                analytics.shutdown();
-            }
+            // const afterCreateFn = () => {
+            //     const analytics = new Analytics();
+            //     analytics.track(workspace.userId, 'workspace:workspace_create');
+            //     analytics.shutdown();
+            // }
             return options.transaction ? options.transaction.afterCommit(afterCreateFn) : afterCreateFn();
         }
     },

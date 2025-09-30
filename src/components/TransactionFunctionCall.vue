@@ -28,7 +28,7 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue';
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 import web3 from 'web3';
 import { findAbiForFunction } from '@/lib/abi';
 import FormattedSolVar from './FormattedSolVar.vue';
@@ -81,7 +81,7 @@ onMounted(() => {
     const contractAbi = props.abi ? props.abi : findAbiForFunction(props.data.slice(0, 10));
 
     if (contractAbi) {
-        const jsonInterface = new ethers.utils.Interface(contractAbi);
+        const jsonInterface = new ethers.Interface(contractAbi);
         parsedTransactionData.value = jsonInterface.parseTransaction({ data: props.data, value: props.value });
     }
 });

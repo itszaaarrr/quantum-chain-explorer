@@ -1,9 +1,8 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 import { eToNumber, getSignificantDigitCount } from '../lib/utils';
+import { BigNumber, commify } from '../lib/bigNumberShim';
 
-const BigNumber = ethers.BigNumber;
-const formatUnits = ethers.utils.formatUnits;
-const commify = ethers.utils.commify;
+const formatUnits = ethers.formatUnits;
 
 export default function (amount = 0, to, symbol = 'ether', unformatted = false, significantDigits) {
     // Handle null, undefined or invalid inputs safely

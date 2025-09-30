@@ -1,7 +1,7 @@
-const { ethers } = require('ethers');
+const { ethers } = require('@armchain-ethersv6/ethers');
 
-const iface = new ethers.utils.Interface(require('../lib/abis/orbitRollup.json'));
-const boldIface = new ethers.utils.Interface(require('../lib/abis/orbitBoldRollup.json'));
+const iface = new ethers.Interface(require('../lib/abis/orbitRollup.json'));
+const boldIface = new ethers.Interface(require('../lib/abis/orbitBoldRollup.json'));
 
 const isOrbitNodeCreatedLog = (log) => {
     const nodeCreatedTopic = iface.getEventTopic('NodeCreated');

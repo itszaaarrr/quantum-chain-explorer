@@ -21,9 +21,9 @@ module.exports = async () => {
     for (const queueName of monitoredActivity) {
         const queue = new Queue(queueName, { connection });
         const completedJobs = await queue.getCompleted();
-        const latestJob = completedJobs[0];
+        const latestJob = completedJobs && completedJobs.length > 0 ? completedJobs[0] : null;
 
-        if (latestJob.timestamp < Date.now() - maxTimeWithoutEnqueuedJob() * 1000) {
+        if (latestJob && latestJob.timestamp && (latestJob.timestamp < Date.now() - maxTimeWithoutEnqueuedJob() * 1000)) {
             await createIncident(`${queueName} queue issue (no jobs enqueued)`, `Latest job timestamp: ${new Date(latestJob.timestamp).toISOString()}`);
             incidentCreated = true;
         }
@@ -33,9 +33,11 @@ module.exports = async () => {
         const queue = new Queue(queueName, { connection });
         const completedJobs = await queue.getCompleted();
 
-        const averageProcessingTime = completedJobs.reduce((a, b) => {
-            return b && b.finishedOn ? a + (b.finishedOn - b.processedOn) / 1000 : a;
-        }, 0) / completedJobs.length;
+        const averageProcessingTime = (completedJobs && completedJobs.length > 0)
+            ? (completedJobs.reduce((a, b) => {
+                return (b && b.finishedOn && b.processedOn) ? a + (b.finishedOn - b.processedOn) / 1000 : a;
+            }, 0) / completedJobs.length)
+            : 0;
 
         const waitingJobCount = await queue.getWaitingCount();
         const delayedJobCount = await queue.getDelayedCount();

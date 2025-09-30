@@ -76,8 +76,7 @@ const props = defineProps({
     }
 });
 
-// Import ethers directly
-const ethers = require('ethers');
+import { commify } from '../lib/bigNumberShim';
 
 // State
 const blocks = ref([]);
@@ -95,9 +94,6 @@ let pusherChannelHandler = null;
 const $dt = inject('$dt');
 const $server = inject('$server');
 const $pusher = inject('$pusher');
-
-// Methods
-const commify = ethers.utils.commify;
 
 const rowClasses = (item) => {
     if (item.state === 'syncing')

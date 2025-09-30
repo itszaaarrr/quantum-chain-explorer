@@ -11,7 +11,9 @@
         <v-overlay persistent class="d-flex justify-center align-center" :model-value="isWalletConnecting" scrim="primary" :opacity="0.2">
         </v-overlay>
 
-        <v-system-bar height="40" v-html="banner" v-if="banner" class="d-flex justify-start font-weight-bold" color="primary"></v-system-bar>
+        <v-system-bar height="40" v-if="banner" class="d-flex justify-start font-weight-bold" color="primary">
+            <div v-html="banner"></div>
+        </v-system-bar>
 
         <component :is="appBarComponent" :styles="styles" @toggleMenu="toggleMenu" v-if="canDisplaySides"></component>
 
@@ -88,13 +90,8 @@ const $server = inject('$server');
 const $pusher = inject('$pusher');
 
 // Computed properties
-const isAuthPage = computed(() => window.location.pathname.indexOf('/auth') > -1);
 const canDisplaySides = computed(() => {
     return (
-        userStore && typeof userStore.loggedIn !== 'undefined' &&
-        explorerStore && (typeof explorerStore.id !== 'undefined') &&
-        (userStore.loggedIn || explorerStore.id) &&
-        !isAuthPage.value &&
         !isOverlayActive.value
     );
 });
@@ -107,11 +104,7 @@ const justMigrated = computed(() => {
     return !!params.get('justMigrated');
 });
 const isPrivateExplorer = computed(() => {
-    return (
-        explorerStore && typeof explorerStore.id !== 'undefined' &&
-        userStore && typeof userStore.loggedIn !== 'undefined' &&
-        !explorerStore.id && userStore.loggedIn
-    );
+    return false;
 });
 
 // Methods
@@ -120,33 +113,6 @@ function handleClickEvent(event) {
         const jwtToken = event.target.getAttribute('data-jwt');
         demoExplorerMigrationModal.value.open(jwtToken);
     }
-}
-
-function setupPrivateExplorer() {
-    $server.getCurrentUser()
-        .then(({ data }) => {
-            const redirectPath = authStateChanged(data);
-            if (redirectPath)
-                return window.location.assign(redirectPath);
-            else if (justMigrated.value) {
-                isOverlayActive.value = false;
-                migrateExplorerModal.value.open({ explorerId: parseInt(new URLSearchParams(window.location.search).get('justMigrated')), justMigrated: true });
-            }
-            else if (explorerToken.value)
-                migrateExplorer();
-            else
-                data.currentWorkspace ?
-                    initWorkspace({ ...data.currentWorkspace, firebaseUserId: data.firebaseUserId }) :
-                    launchOnboarding();
-        })
-        .catch((error) => {
-            const redirectPath = authStateChanged(null);
-            if (redirectPath)
-                return window.location.assign(redirectPath);
-            isOverlayActive.value = false;
-            routerComponent.value = 'router-view';
-            console.log('error', error);
-        });
 }
 
 function migrateExplorer() {
@@ -179,20 +145,6 @@ function updateTabInfo(logoUrl, name) {
         favicon.href = logoUrl;
     }
     document.title = name;
-}
-
-function authStateChanged(user) {
-    const currentPath = window.location.pathname;
-    userStore.updateUser(user);
-    if (currentPath != '/auth' && !user && envStore.isOnMainDomain) {
-        console.log('redirecting to auth', envStore.mainDomain);
-        return '/auth';
-    }
-    if (currentPath == '/auth' && user) {
-        const params = new URLSearchParams(window.location.search);
-        params.delete('next');
-        return window.location.origin + (params.get('next') || '/overview') + (params.toString() ? '?' + params.toString() : '');
-    }
 }
 
 function setupPublicExplorer(explorer) {
@@ -258,7 +210,7 @@ function setupPublicExplorer(explorer) {
             });
     }
     initWorkspace({
-        firebaseUserId: explorer.admin.firebaseUserId,
+        firebaseUserId: explorer.admin && explorer.admin.firebaseUserId,
         public: explorer.workspace.public,
         name: explorer.workspace.name,
         networkId: explorer.chainId,
@@ -279,7 +231,7 @@ function setupPublicExplorer(explorer) {
 
 function initWorkspace(workspace) {
     currentWorkspaceStore.updateCurrentWorkspace(workspace);
-    userStore.updateUser({ onboarded: true, firebaseUserId: workspace.firebaseUserId });
+    userStore.updateUser({ onboarded: true, firebaseUserId: workspace && workspace.firebaseUserId });
     $pusher.init();
     isOverlayActive.value = false;
     appBarComponent.value = RpcConnector;
@@ -342,21 +294,22 @@ onMounted(() => {
     $server.searchExplorer(window.location.host)
         .then(({ data }) => {
             if (data.explorer) {
-                envStore.setMainDomain(data.explorer.mainDomain);
+                envStore.setMainDomain(data.explorer.mainDomain || window.location.host);
                 setupPublicExplorer(data.explorer);
             } else {
                 envStore.setMainDomain(window.location.host);
-                setupPrivateExplorer();
+                // No explorer found; just render UI and let pages handle empty state
+                isOverlayActive.value = false;
+                appBarComponent.value = RpcConnector;
+                routerComponent.value = 'router-view';
             }
         })
         .catch(error => {
             console.log('error', error);
-            envStore.setMainDomain(error.response.data.mainDomain);
-            if (error.response && error.response.status === 404) {
-                document.location.href = `/`;
-            } else {
-                document.location.assign(`//${envStore.mainDomain}`);
-            }
+            envStore.setMainDomain(window.location.host);
+            isOverlayActive.value = false;
+            appBarComponent.value = RpcConnector;
+            routerComponent.value = 'router-view';
         });
 });
 

@@ -1,6 +1,7 @@
 const Web3 = require('web3');
-const ethers = require('ethers');
-// const BigNumber = ethers.BigNumber;
+const ethers = require('@armchain-ethersv6/ethers');
+import { BigNumber } from './bigNumberShim';
+import { commify } from './bigNumberShim';
 
 import fromWei from '../filters/FromWei';
 
@@ -122,7 +123,7 @@ export const isValidEthAddress = (val) => {
 export const BNtoSignificantDigits = (num, digits = 4) => {
     if (!num) return num;
 
-    return parseFloat((+ethers.utils.formatEther(num)).toPrecision(digits));
+    return parseFloat((+ethers.formatEther(num)).toPrecision(digits));
 };
 
 export const eToNumber = (num) => {
@@ -178,7 +179,7 @@ export const getGasPriceFromTransaction= (transaction) => {
 
     let amountInt;
     try {
-        let parsedBigNumberAmount = ethers.BigNumber.from(JSON.parse(gasPrice))
+        let parsedBigNumberAmount = BigNumber.from(JSON.parse(gasPrice))
         if (typeof parsedBigNumberAmount == 'bigint')
             amountInt = parsedBigNumberAmount.toString();
         else
@@ -255,8 +256,7 @@ export const formatContractPattern = function(pattern) {
 
 export const formatNumber = (number, options = {}) => {
     if (number === undefined || number === null) return;
-    const formatUnits = ethers.utils.formatUnits;
-    const BigNumber = ethers.BigNumber;
+    const formatUnits = ethers.formatUnits;
     const formatter = Intl.NumberFormat('en-US', { style: 'decimal', notation: 'compact', maximumFractionDigits: options.maximumFractionDigits || 4 });
     const decimals = options.decimals === 0 ? 0 : (options.decimals || 18);
 
@@ -267,6 +267,6 @@ export const formatNumber = (number, options = {}) => {
             return formatter.format(number);
     }
     else {
-        return ethers.utils.commify(formatUnits(BigNumber.from(number), decimals).split('.')[0]);
+        return commify(formatUnits(BigNumber.from(number), decimals).split('.')[0]);
     }
 };

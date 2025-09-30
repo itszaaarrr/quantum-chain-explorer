@@ -69,7 +69,8 @@ export default {
             },
 
             onNewBlock(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
+                const workspaceId = useCurrentWorkspaceStore().id;
+                if (!workspaceId) return () => {}; // workspace not ready; no-op subscription
                 const channelString = `private-blocks;workspace=${workspaceId}`;
                 const channel = pusher.subscribe(channelString);
                 return channel.bind('new', handler, context);
@@ -89,7 +90,8 @@ export default {
             },
 
             onNewTransaction(handler, context, address) {
-                const workspaceId = currentWorkspaceStore.id;
+                const workspaceId = useCurrentWorkspaceStore().id;
+                if (!workspaceId) return () => {}; // workspace not ready; no-op subscription
                 const params = [`workspace=${workspaceId}`];
                 if (address)
                     params.push(`address=${address}`)

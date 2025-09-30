@@ -26,7 +26,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import * as ethers from 'ethers';
+import { BigNumber } from '../lib/bigNumberShim';
 
 const props = defineProps({
   receipt: {
@@ -61,7 +61,7 @@ const formatValue = (value) => {
   try {
     if (typeof value === 'string' && value.startsWith('0x')) {
       if (value.length > 42) return value; // Full hex string
-      const num = ethers.BigNumber.from(value);
+      const num = BigNumber.from(value);
       return num.toString();
     }
   } catch (e) {

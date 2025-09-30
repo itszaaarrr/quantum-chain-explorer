@@ -1,4 +1,4 @@
-const { ethers } = require('ethers');
+const { ethers } = require('@armchain-ethersv6/ethers');
 const { encodeFunctionData } = require('viem');
 
 const { ContractConnector } = require('./rpc');
@@ -6,10 +6,10 @@ const { ContractConnector } = require('./rpc');
 const { NODE_INTERFACE_ADDRESS } = require('../constants/orbit.js');
 
 const OUTBOX_ABI = require('../lib/abis/orbitOutbox.json');
-const iface = new ethers.utils.Interface(require('../lib/abis/arbsys.json'));
-const nodeInterfaceIface = new ethers.utils.Interface(require('../lib/abis/orbitNodeInterface.json'));
-const outboxIface = new ethers.utils.Interface(require('../lib/abis/orbitOutbox.json'));
-const finalizeInboundTransferIface = new ethers.utils.Interface(require('../lib/abis/finalizeInboundTransfer.json'));
+const iface = new ethers.Interface(require('../lib/abis/arbsys.json'));
+const nodeInterfaceIface = new ethers.Interface(require('../lib/abis/orbitNodeInterface.json'));
+const outboxIface = new ethers.Interface(require('../lib/abis/orbitOutbox.json'));
+const finalizeInboundTransferIface = new ethers.Interface(require('../lib/abis/finalizeInboundTransfer.json'));
 
 const getWithdrawalTokenInfo = async (tokenAddress, provider) => {
     try {

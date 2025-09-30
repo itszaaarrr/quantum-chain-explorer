@@ -1,4 +1,4 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const { stringifyBns } = require('./utils');
 
 const SELECTORS = require('./abis/selectors.json');
@@ -70,7 +70,7 @@ const findAbiForFunction = (signature) => {
 };
 
 const decodeLog = (log, abi) => {
-    const ethersInterface = new ethers.utils.Interface(abi);
+    const ethersInterface = new ethers.Interface(abi);
     let decodedLog;
 
     try {
@@ -81,7 +81,7 @@ const decodeLog = (log, abi) => {
             try {
                 const eventTopic = ethersInterface.getEventTopic(event)
                 const fragment = ethersInterface.getEvent(eventTopic);
-                decodedLog = new ethers.utils.LogDescription({
+                decodedLog = new ethers.LogDescription({
                     eventFragment: fragment,
                     name: fragment.name,
                     signature: fragment.format(),
@@ -131,7 +131,7 @@ const getTransactionMethodDetails = (transaction, abi) => {
                 sighash: transaction.data.slice(0, 10)
             } : {};
 
-        const jsonInterface = new ethers.utils.Interface(contractAbi);
+        const jsonInterface = new ethers.Interface(contractAbi);
         const parsedTransactionData = jsonInterface.parseTransaction(transaction);
         const fragment = parsedTransactionData.functionFragment;
 

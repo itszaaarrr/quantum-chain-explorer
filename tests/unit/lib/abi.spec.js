@@ -1,4 +1,4 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 
 import { decodeLog, formatErrorFragment, findAbiForFunction, findAbiForEvent } from '@/lib/abi.js';
 import ABIProp from '../fixtures/ABIProp.json';
@@ -40,7 +40,7 @@ describe('decodeLog', () => {
 
 describe('formatErrorFragment', () => {
     it('Should format custom solidity exceptions', () => {
-        const jsonInterface = new ethers.utils.Interface(TokenContract.abi);
+        const jsonInterface = new ethers.Interface(TokenContract.abi);
         const returnValue = '0xcf4791810000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007b';
         const result = jsonInterface.parseError(returnValue);
         expect(formatErrorFragment(result)).toMatchSnapshot();

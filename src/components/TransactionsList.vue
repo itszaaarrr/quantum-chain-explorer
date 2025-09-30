@@ -60,7 +60,7 @@
             </template>
         </template>
         <template v-slot:item.blockNumber="{ item }">
-            <router-link style="text-decoration: none;" :to="'/block/' + item.blockNumber" :contract="item.contract">{{ ethers.utils.commify(item.blockNumber) }}</router-link>
+            <router-link style="text-decoration: none;" :to="'/block/' + item.blockNumber" :contract="item.contract">{{ commify(item.blockNumber) }}</router-link>
         </template>
         <template v-slot:item.to="{ item }">
             <v-chip size="x-small" class="mr-2" v-if="item.to && item.to === currentAddress">self</v-chip>
@@ -76,7 +76,7 @@
     </v-data-table-server>
 </template>
 <script setup>
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 import { shallowRef, ref, onMounted, onUnmounted, inject, defineEmits, watch } from 'vue';
 
 import HashLink from './HashLink.vue';
@@ -84,6 +84,7 @@ import MethodDetailsChip from './MethodDetailsChip.vue';
 
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { getGasPriceFromTransaction } from '@/lib/utils';
+import { commify } from '../lib/bigNumberShim';
 
 const props = defineProps({
     currentAddress: String,

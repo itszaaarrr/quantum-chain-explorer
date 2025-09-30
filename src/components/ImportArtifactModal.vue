@@ -28,7 +28,7 @@
 </v-dialog>
 </template>
 <script>
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 
 export default {
     name: 'ImportArtifactModal',
@@ -93,7 +93,7 @@ export default {
 
             if (typeof parsedAbi == 'object') {
                 try {
-                    !!this.abi && new ethers.utils.Interface(parsedAbi);
+                    !!this.abi && new ethers.Interface(parsedAbi);
                 } catch(_) {
                     this.loading = false;
                     return this.errorMessage = 'Invalid ABI';

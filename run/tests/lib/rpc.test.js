@@ -1,7 +1,7 @@
 require('../mocks/lib/trace');
 require('../mocks/lib/ethers');
 require('../mocks/lib/queue');
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const { processTrace, parseTrace } = require('../../lib/trace');
 const { bulkEnqueue } = require('../../lib/queue');
 const { ContractConnector, Tracer, ERC721Connector } = require('../../lib/rpc');

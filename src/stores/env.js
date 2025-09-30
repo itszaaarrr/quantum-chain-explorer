@@ -14,8 +14,8 @@ export const useEnvStore = defineStore('env', {
         postHogApiKey: import.meta.env.VITE_POSTHOG_API_KEY,
         postHogApiHost: import.meta.env.VITE_POSTHOG_API_HOST,
         hasAnalyticsEnabled: !!import.meta.env.VITE_POSTHOG_API_KEY && !!import.meta.env.VITE_POSTHOG_API_HOST,
-        mainDomain: '',
-        apiRoot: '',
+        mainDomain: import.meta.env.VITE_MAIN_DOMAIN || window.location.host,
+        apiRoot: import.meta.env.VITE_API_ROOT || '',
         maxV2DexPairsForTrial: 20,
         nativeTokenAddress: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
         chains: {

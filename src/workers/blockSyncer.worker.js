@@ -3,7 +3,7 @@
 self.window = self;
 import Api from '@/workers/api';
 
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 
 let providers = {};
 const getProvider = function(url) {
@@ -14,9 +14,9 @@ const getProvider = function(url) {
 
     let ProviderClass;
     if (rpcServer.protocol === 'http:' || rpcServer.protocol === 'https:') {
-        ProviderClass = ethers.providers.JsonRpcProvider;
+        ProviderClass = ethers.JsonRpcProvider;
     } else if (rpcServer.protocol === 'ws:' || rpcServer.protocol === 'wss:') {
-        ProviderClass = ethers.providers.WebSocketProvider;
+        ProviderClass = ethers.WebSocketProvider;
     } else {
         throw new Error('Unsupported protocol: ' + rpcServer.protocol);
     }
@@ -57,7 +57,7 @@ addEventListener('message', event => {
         }
 
         try {
-            const block = await provider.getBlockWithTransactions(blockNumber)
+            const block = await provider.getBlock(blockNumber, true)
             if (block) {
 
                 await api.syncBlock(block);

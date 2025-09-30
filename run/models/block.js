@@ -1,5 +1,5 @@
 'use strict';
-const ethers = require('ethers');
+const BigNumber = require('../lib/bigNumberShim');
 const {
   Model,
   Sequelize
@@ -190,7 +190,7 @@ module.exports = (sequelize, DataTypes) => {
       },
       set(value) {
         if (value)
-          this.setDataValue('sendCount', ethers.BigNumber.from(value).toString());
+          this.setDataValue('sendCount', BigNumber.from(value).toString());
         else
           this.setDataValue('sendCount', null);
       }

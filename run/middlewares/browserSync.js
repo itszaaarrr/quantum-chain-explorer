@@ -11,22 +11,6 @@ const db = require('../lib/firebase');
 const logger = require('../lib/logger');
 
 module.exports = async (req, res, next) => {
-    const data = req.body.data;
-
-    try {
-        const workspace = await db.getWorkspaceByName(data.uid, data.workspace)
-
-        if (!workspace.browserSyncEnabled && req.query.browserSync) {
-            throw new Error('Browser sync is not enabled.')
-        }
-
-        if (workspace.browserSyncEnabled && !req.query.browserSync) {
-            await db.updateBrowserSync(workspace.id, false);
-        }
-
-        next();
-    } catch(error) {
-        logger.error(error.message, { location: 'middleware.browserSync', error: error, data: data });
-        res.status(401).send(error.message);
-    }
-}
+	// Firebase browser sync disabled in self-hosted mode; proceed immediately
+	return next();
+};

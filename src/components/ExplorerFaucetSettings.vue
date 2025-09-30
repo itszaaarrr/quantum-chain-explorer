@@ -99,7 +99,7 @@
 </template>
 
 <script>
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 import { mapStores } from 'pinia';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useExplorerStore } from '../stores/explorer';
@@ -199,10 +199,10 @@ export default {
         },
         amount: {
             get() {
-                return ethers.utils.formatUnits(this.faucet.amount).toString();
+                return ethers.formatUnits(this.faucet.amount).toString();
             },
             set(val) {
-                this.faucet.amount = ethers.utils.parseUnits(val).toString();
+                this.faucet.amount = ethers.parseUnits(val).toString();
             }
         },
         interval: {

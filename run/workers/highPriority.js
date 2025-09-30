@@ -1,7 +1,5 @@
 require('../instrument');
 const Sentry = require('@sentry/node');
-const { initializeApp } = require('firebase-admin/app');
-initializeApp();
 const { Worker, MetricsTime } = require('bullmq');
 const connection = require('../lib/redis');
 const jobs = require('../jobs');

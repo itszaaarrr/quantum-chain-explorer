@@ -34,7 +34,7 @@ export default ({ mode }) => {
             proxy: {
                 '^/api/[1-9]\\d*/(envelope|minidump|security|store)/': env.VITE_SENTRY_URL,
                 '^/api/*': {
-                    target: 'http://host.docker.internal:8888',
+                    target: 'http://localhost:8000',
                     changeOrigin: true,
                 }
             }

@@ -1,5 +1,5 @@
 const axios = require('axios');
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const { sanitize, withTimeout } = require('../lib/utils');
 const yasold = require('../lib/yasold');
 const { contractFn } = require('../lib/codeRunner');
@@ -191,7 +191,7 @@ module.exports = async job => {
 
     if (bytecode) {
         try {
-            hashedBytecode = ethers.utils.keccak256(bytecode);
+            hashedBytecode = ethers.keccak256(bytecode);
             asm = yasold.decompileToText(bytecode);
         } catch (error) {
             logger.error(error.message, { location: 'jobs.contractProcessing.asmDecompilation', error: error, data: data });

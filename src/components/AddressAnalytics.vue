@@ -47,7 +47,8 @@
 
 <script setup>
 import { ref, inject } from 'vue';
-import { ethers } from 'ethers';
+import { BigNumber } from "../lib/bigNumberShim"
+import { ethers } from '@armchain-ethersv6/ethers';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import DateRangeSelector from './DateRangeSelector.vue';
 import LineChart from './LineChart.vue';
@@ -94,7 +95,7 @@ const fetchTransactionFees = (from, to) => {
         .then(({ data }) => {
             transactionFees.value = {
                 xLabels: data.map(t => t.day),
-                data: data.map(t => parseFloat(ethers.utils.formatUnits(ethers.BigNumber.from(t.transaction_fees), 'ether'))),
+                data: data.map(t => parseFloat(ethers.formatUnits(BigNumber.from(t.transaction_fees), 'ether'))),
             };
         })
         .finally(() => transactionFeesLoading.value = false);

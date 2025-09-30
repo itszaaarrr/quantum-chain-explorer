@@ -4,6 +4,7 @@ const {
 } = require('sequelize');
 const { decrypt } = require('../lib/crypto');
 const { trigger } = require('../lib/pusher');
+const { cryptoScheme } = require('../config/crypto');
 
 module.exports = (sequelize, DataTypes) => {
   class Account extends Model {
@@ -29,7 +30,7 @@ module.exports = (sequelize, DataTypes) => {
          type: DataTypes.STRING,
          get() {
             if (this.getDataValue('privateKey')) {
-                const slicedKey = decrypt(this.getDataValue('privateKey')).startsWith('0x') ? decrypt(this.getDataValue('privateKey')).slice(0, 66) : decrypt(this.getDataValue('privateKey')).slice(0, 64);
+                const slicedKey = decrypt(this.getDataValue('privateKey')).startsWith('0x') ? decrypt(this.getDataValue('privateKey')).slice(0, cryptoScheme.skWithPrefix) : decrypt(this.getDataValue('privateKey')).slice(0, cryptoScheme.skLength);
                 return this.getDataValue('privateKey') ? slicedKey : null;
             }
             else

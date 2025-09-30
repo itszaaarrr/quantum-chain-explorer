@@ -10,6 +10,7 @@ const PM2 = require('../lib/pm2');
 const { getPm2Host, getPm2Secret } = require('../lib/env');
 const router = express.Router();
 const { managedError, unmanagedError } = require('../lib/errors');
+const { Workspace, Explorer } = require('../models');
 
 /**
  * Retrieves the list of token transfers for a workspace
@@ -140,6 +141,31 @@ router.post('/', authMiddleware, async (req, res, next) => {
 
         if (!workspace)
             return managedError(new Error(`Couldn't create workspace`), req, res);
+
+        // Ensure an Explorer exists for this workspace (shouldSync=true)
+        try {
+            let wsRow = workspace && workspace.id ? await Workspace.findByPk(workspace.id) : null;
+            if (!wsRow)
+                wsRow = await Workspace.findOne({ where: { name: filteredWorkspaceData.name } });
+            if (wsRow) {
+                const exists = await Explorer.findOne({ where: { workspaceId: wsRow.id } });
+                if (!exists) {
+                    const slug = (wsRow.name || `ws-${wsRow.id}`).toLowerCase().replace(/[^a-z0-9-]/g, '-');
+                    await Explorer.create({
+                        userId: wsRow.userId,
+                        workspaceId: wsRow.id,
+                        name: wsRow.name || slug,
+                        slug,
+                        domain: 'localhost:8080',
+                        shouldSync: true,
+                        isPublic: !!wsRow.public,
+                        rpcServer: wsRow.rpcServer
+                    });
+                }
+            }
+        } catch (e) {
+            // Non-fatal; workspace exists even if explorer creation failed
+        }
 
         if (!user.currentWorkspace)
             await db.setCurrentWorkspace(user.firebaseUserId, filteredWorkspaceData.name);

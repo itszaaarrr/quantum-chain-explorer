@@ -23,7 +23,7 @@
 </template>
 <script>
 const moment = require('moment');
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 import { useTheme } from 'vuetify';
 import zoomPlugin from 'chartjs-plugin-zoom';
 import {
@@ -48,6 +48,7 @@ ChartJS.register(
 );
 
 import { hex2rgba } from '@/lib/utils';
+import { commify } from '../lib/bigNumberShim';
 
 const DATE_FORMAT = 'MM/DD';
 
@@ -157,9 +158,9 @@ export default {
                             label: (context) => {
                                 if (!context.dataset.min)
                                     return context.parsed.y;
-                                const avgValue = context.parsed.y < 1 ? context.parsed.y : ethers.utils.commify(context.parsed.y);
-                                const minValue = context.dataset.min[context.dataIndex] < 1 ? context.dataset.min[context.dataIndex] : ethers.utils.commify(context.dataset.min[context.dataIndex]);
-                                const maxValue = context.dataset.max[context.dataIndex] < 1 ? context.dataset.max[context.dataIndex] : ethers.utils.commify(context.dataset.max[context.dataIndex]);
+                                const avgValue = context.parsed.y < 1 ? context.parsed.y : commify(context.parsed.y);
+                                const minValue = context.dataset.min[context.dataIndex] < 1 ? context.dataset.min[context.dataIndex] : commify(context.dataset.min[context.dataIndex]);
+                                const maxValue = context.dataset.max[context.dataIndex] < 1 ? context.dataset.max[context.dataIndex] : commify(context.dataset.max[context.dataIndex]);
                                 return [
                                     `Max: ${maxValue} ${this.tokenSymbol}`,
                                     `Avg: ${avgValue} ${this.tokenSymbol}`,

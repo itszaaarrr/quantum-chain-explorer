@@ -1,10 +1,8 @@
-const ethers = require('ethers');
-const { sanitize, withTimeout } = require('./utils');
+const ethers = require('@armchain-ethersv6/ethers');
+const BigNumber = require('./bigNumberShim');
 
-exports.parseTrace = async (from, trace, provider) => {
+const parseTrace = async (from, trace, provider) => {
     const opCodes = ['CALL', 'CALLCODE', 'DELEGATECALL', 'STATICCALL', 'CREATE', 'CREATE2'];
-    if (!trace.structLogs)
-        return null;
     const filteredData = trace.structLogs.filter(log => opCodes.indexOf(log.op) > -1 || log.pc == 1507);
     const parsedOps = [];
 
@@ -14,11 +12,8 @@ exports.parseTrace = async (from, trace, provider) => {
             case 'CALLCODE': {
                 let input = '', out = '';
 
-                if (!log.memory)
-                    break;
-
                 const inputSize = parseInt(log.stack[log.stack.length - 5], 16) * 2;
-                if (inputSize > 0 && log.memory) {
+                if (inputSize > 0) {
                     const inputStart = parseInt(log.stack[log.stack.length - 4], 16) * 2;
                     input = `0x${log.memory.join('').slice(inputStart, inputStart + inputSize)}`;
                 }
@@ -37,34 +32,25 @@ exports.parseTrace = async (from, trace, provider) => {
                 }
 
                 const address = `0x${log.stack[log.stack.length - 2].slice(-40)}`.toLowerCase();
-                const strippedValue = ethers.utils.hexStripZeros(log.stack[log.stack.length - 3].startsWith('0x') ? log.stack[log.stack.length - 3] : `0x${log.stack[log.stack.length - 3]}`);
-                const value = strippedValue != '0x' ? ethers.BigNumber.from(strippedValue).toString() : null;
-                let bytecode;
-                try {
-                    bytecode = await withTimeout(provider.getCode(address));
-                } catch(error) {
-                    bytecode = '0x'
-                }
-                parsedOps.push(sanitize({
+                const value = BigNumber.from(log.stack[log.stack.length - 3]).toString();
+                const bytecode = await provider.getCode(address);
+                parsedOps.push({
                     value,
                     op: log.op,
                     address: address,
                     input: input == '0x' ? '' : input,
                     returnData: out == '0x' ? '' : out,
                     depth: log.depth,
-                    contractHashedBytecode: bytecode != '0x' ? ethers.utils.keccak256(bytecode) : null
-                }))
+                    contractHashedBytecode: bytecode != '0x' ? ethers.keccak256(bytecode) : ''
+                })
                 break;
             }
             case 'DELEGATECALL':
             case 'STATICCALL': {
                 let input = '', out = '';
 
-                if (!log.memory)
-                    break;
-
                 const inputSize = parseInt(log.stack[log.stack.length - 4], 16) * 2;
-                if (inputSize > 0 && log.memory) {
+                if (inputSize > 0) {
                     const inputStart = parseInt(log.stack[log.stack.length - 3], 16) * 2;
                     input = `0x${log.memory.join('').slice(inputStart, inputStart + inputSize)}`;
                 }
@@ -83,21 +69,16 @@ exports.parseTrace = async (from, trace, provider) => {
                 }
 
                 const address = `0x${log.stack[log.stack.length - 2].slice(-40)}`.toLowerCase();
-                let bytecode;
-                try {
-                    bytecode = await withTimeout(provider.getCode(address));
-                } catch(error) {
-                    bytecode = '0x'
-                }
-                parsedOps.push(sanitize({
+                const bytecode = await provider.getCode(address);
+                parsedOps.push({
                     op: log.op,
                     value: null,
                     address: address,
                     input: input == '0x' ? '' : input,
                     returnData: out == '0x' ? '' : out,
                     depth: log.depth,
-                    contractHashedBytecode: bytecode != '0x' ? ethers.utils.keccak256(bytecode) : null
-                }));
+                    contractHashedBytecode: ethers.keccak256(bytecode)
+                })
                 break;
             }
             case 'CREATE':
@@ -108,27 +89,20 @@ exports.parseTrace = async (from, trace, provider) => {
                 const n = parseInt(stackCopy.pop().valueOf(), 16) * 2;
                 const s = `0x${stackCopy.pop()}`;
 
-                if (!log.memory)
-                    break;
-
                 const creationBytecode = `0x${log.memory.join('').slice(p, p + n)}`;
-                const hashedCreationBytecode = ethers.utils.keccak256(creationBytecode);
+                const hashedCreationBytecode = ethers.keccak256(creationBytecode);
 
-                const address = ethers.utils.getCreate2Address(from, s, hashedCreationBytecode);
+                const address = ethers.getCreate2Address(from, s, hashedCreationBytecode);
 
-                let bytecode;
-                try {
-                    bytecode = await withTimeout(provider.getCode(address));
-                } catch(error) {
-                    bytecode = '0x'
-                }
+                const runtimeBytecode = await provider.getCode(address);
+                const contractHashedBytecode = ethers.keccak256(runtimeBytecode);
 
-                parsedOps.push(sanitize({
+                parsedOps.push({
                     op: log.op,
                     address: address,
                     depth: log.depth,
-                    contractHashedBytecode: bytecode != '0x' ? ethers.utils.keccak256(bytecode) : null
-                }));
+                    contractHashedBytecode: contractHashedBytecode
+                });
                 break;
             }
             default:
@@ -137,3 +111,13 @@ exports.parseTrace = async (from, trace, provider) => {
 
     return parsedOps;
 };
+
+// Persist trace through the provided db interface
+const processTrace = async (userId, workspace, transactionHash, parsedTrace, db) => {
+    if (!db || typeof db.storeTrace !== 'function')
+        throw new Error('[processTrace] Invalid db interface');
+
+    return db.storeTrace(userId, workspace, transactionHash, parsedTrace);
+};
+
+module.exports = { parseTrace, processTrace };

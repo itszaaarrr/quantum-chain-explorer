@@ -24,7 +24,7 @@
 </v-dialog>
 </template>
 <script>
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 
 export default {
     name: 'UnlockAccountModal',

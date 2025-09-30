@@ -3,7 +3,7 @@ const {
   Model,
   Sequelize
 } = require('sequelize');
-const ethers = require('ethers');
+const BigNumber = require('../lib/bigNumberShim');
 const Op = Sequelize.Op
 const { sanitize, stringifyBns, processRawRpcObject, eToNumber } = require('../lib/utils');
 const { trigger } = require('../lib/pusher');
@@ -438,15 +438,15 @@ module.exports = (sequelize, DataTypes) => {
             let toValidator;
             if (this.type && this.type == 2) {
                 // Use BigNumber for (effectiveGasPrice - baseFeePerGas) * gasUsed
-                const effectiveGasPrice = ethers.BigNumber.from(String(receipt.effectiveGasPrice));
-                const baseFeePerGas = ethers.BigNumber.from(String(block.baseFeePerGas || 0));
-                const gasUsed = ethers.BigNumber.from(String(receipt.gasUsed));
-                toValidator = effectiveGasPrice.sub(baseFeePerGas).mul(gasUsed);
+                const effectiveGasPrice = BigNumber.from(String(receipt.effectiveGasPrice));
+                const baseFeePerGas = BigNumber.from(String(block.baseFeePerGas || 0));
+                const gasUsed = BigNumber.from(String(receipt.gasUsed));
+                toValidator = BigNumber.mul(BigNumber.sub(effectiveGasPrice, baseFeePerGas), gasUsed);
             } else {
                 // Use BigNumber for gasPrice * gasUsed
-                const gasPrice = ethers.BigNumber.from(String(this.gasPrice));
-                const gasUsed = ethers.BigNumber.from(String(receipt.gasUsed));
-                toValidator = gasPrice.mul(gasUsed);
+                const gasPrice = BigNumber.from(String(this.gasPrice));
+                const gasUsed = BigNumber.from(String(receipt.gasUsed));
+                toValidator = BigNumber.mul(gasPrice, gasUsed);
             }
 
             tokenTransfers.push(sanitize({
@@ -455,7 +455,7 @@ module.exports = (sequelize, DataTypes) => {
                 workspaceId: this.workspaceId,
                 src: this.from,
                 dst: block.miner,
-                amount: toValidator.toString(),
+                amount: BigNumber.toString(toValidator),
                 token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
                 tokenId: null,
                 isReward: true
@@ -463,8 +463,8 @@ module.exports = (sequelize, DataTypes) => {
 
             if (this.value) {
                 // Use BigNumber for value comparison
-                const valueBN = ethers.BigNumber.from(eToNumber(String(this.value)));
-                if (valueBN.gt(ethers.constants.Zero)) {
+                const valueBN = BigNumber.from(eToNumber(String(this.value)));
+                if (BigNumber.gt(valueBN, 0n)) {
                     let dstAddress = this.to;
                     // If contract creation (to is null), use receipt.contractAddress
                     if (!dstAddress && receipt.contractAddress) {
@@ -476,7 +476,7 @@ module.exports = (sequelize, DataTypes) => {
                         workspaceId: this.workspaceId,
                         src: this.from,
                         dst: dstAddress,
-                        amount: valueBN.toString(),
+                        amount: BigNumber.toString(valueBN),
                         token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
                         tokenId: null,
                         isReward: false
@@ -675,15 +675,15 @@ module.exports = (sequelize, DataTypes) => {
             for (const step of augmentedSteps) {
                 // Use BigNumber for value comparison
                 if (step.value) {
-                    const valueBN = ethers.BigNumber.from(eToNumber(String(step.value)));
-                    if (valueBN.gt(ethers.constants.Zero)) {
+                    const valueBN = BigNumber.from(eToNumber(String(step.value)));
+                    if (BigNumber.gt(valueBN, 0n)) {
                         tokenTransfers.push(sanitize({
                             transactionId: this.id,
                             transactionLogId: null,
                             workspaceId: this.workspaceId,
                             src: step.parentAddress,
                             dst: step.address,
-                            amount: valueBN.toString(),
+                            amount: BigNumber.toString(valueBN),
                             token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
                             tokenId: null,
                             isReward: false

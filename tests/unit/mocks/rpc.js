@@ -1,5 +1,5 @@
 vi.mock('@/lib/rpc', async () => {
-    const ethers = require('ethers');
+    const ethers = require('@armchain-ethersv6/ethers');
     const actual = await vi.importActual('@/lib/rpc');
     return {
         getProvider: vi.fn(),

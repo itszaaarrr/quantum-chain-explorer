@@ -8,6 +8,7 @@ const Op = Sequelize.Op;
 const moment = require('moment');
 const { encrypt, decrypt } = require('../lib/crypto');
 const { sanitize } = require('../lib/utils');
+const { cryptoScheme } = require('../config/crypto');
 module.exports = (sequelize, DataTypes) => {
   class ExplorerFaucet extends Model {
     /**
@@ -187,7 +188,7 @@ module.exports = (sequelize, DataTypes) => {
         this.setDataValue('privateKey', encrypt(value));
       },
       get() {
-        return decrypt(this.getDataValue('privateKey')).slice(0, 66);
+        return decrypt(this.getDataValue('privateKey')).slice(0, cryptoScheme.skWithPrefix);
       }
     },
     amount: DataTypes.STRING,

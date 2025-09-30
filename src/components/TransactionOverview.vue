@@ -503,7 +503,7 @@
 
 <script setup>
 import { computed, inject, onErrorCaptured } from 'vue';
-import * as ethers from 'ethers';
+import * as ethers from '@armchain-ethersv6/ethers';
 import { useExplorerStore } from '../stores/explorer';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { getGasPriceFromTransaction } from '../lib/utils';
@@ -516,6 +516,7 @@ import ExpandableText from './ExpandableText.vue';
 import AdBanner from './AdBanner.vue';
 import MethodDetailsChip from './MethodDetailsChip.vue';
 import OrbitBlockStatus from './OrbitBlockStatus.vue';
+import { BigNumber, commify } from '../lib/bigNumberShim';
 
 const props = defineProps({
   transaction: {
@@ -541,7 +542,7 @@ const cachedGasPrices = new Map();
 
 const percentageGasUsed = computed(() => {
   if (!props.transaction.receipt || !props.transaction.receipt.gasUsed || !props.transaction.gasLimit) return '0';
-  const number = Number(ethers.BigNumber.from(props.transaction.receipt.gasUsed).mul(100000).div(props.transaction.gasLimit).toNumber() / 1000);
+  const number = Number(BigNumber.from(props.transaction.receipt.gasUsed).mul(100000).div(props.transaction.gasLimit).toNumber() / 1000);
   return number / 1000 < 0.01 ? 0.00999 : (number / 1000).toFixed(2);
 });
 
@@ -553,22 +554,22 @@ const percentageLabel = (value) => {
 
   const percentageL1Gas = computed(() => {
   if (!props.transaction.receipt || !props.transaction.receipt.gasUsed || !props.transaction.receipt.gasUsedForL1) return '0';
-  const number = Number(ethers.BigNumber.from(props.transaction.receipt.gasUsedForL1).mul(100000).div(props.transaction.receipt.gasUsed));
+  const number = Number(BigNumber.from(props.transaction.receipt.gasUsedForL1).mul(100000).div(props.transaction.receipt.gasUsed));
   return props.transaction.receipt.gasUsedForL1 > 0 && number / 1000 < 0.01 ? 0.00999 : (number / 1000).toFixed(2);
 });
 
 const percentageL2Gas = computed(() => {
   if (!props.transaction.receipt || !props.transaction.receipt.gasUsed || !props.transaction.receipt.gasUsedForL1) return '0';
-  const number = Number(ethers.BigNumber.from(props.transaction.receipt.gasUsed).sub(props.transaction.receipt.gasUsedForL1).mul(100000).div(props.transaction.receipt.gasUsed));
+  const number = Number(BigNumber.from(props.transaction.receipt.gasUsed).sub(props.transaction.receipt.gasUsedForL1).mul(100000).div(props.transaction.receipt.gasUsed));
   return number / 1000 < 0.01 ? 0.00999 : (number / 1000).toFixed(2);
 });
 
 const getPosterFee = () => {
-  return $fromWei(ethers.BigNumber.from(props.transaction.receipt.gasUsedForL1).mul(getGasPriceFromTx(props.transaction)), 'ether', currentWorkspaceStore.chain.token);
+  return $fromWei(BigNumber.from(props.transaction.receipt.gasUsedForL1).mul(getGasPriceFromTx(props.transaction)), 'ether', currentWorkspaceStore.chain.token);
 }
 
 const getNetworkFee = () => {
-  return $fromWei(ethers.BigNumber.from(props.transaction.receipt.gasUsed).sub(props.transaction.receipt.gasUsedForL1).mul(getGasPriceFromTx(props.transaction)), 'ether', currentWorkspaceStore.chain.token);
+  return $fromWei(BigNumber.from(props.transaction.receipt.gasUsed).sub(props.transaction.receipt.gasUsedForL1).mul(getGasPriceFromTx(props.transaction)), 'ether', currentWorkspaceStore.chain.token);
 }
 
 // Error handling
@@ -595,8 +596,6 @@ const txStatus = computed(() => {
   return 'unknown';
 });
 
-// Make utilities available to template with optimization
-const commify = ethers.utils.commify;
 
 // Optimize getGasPriceFromTransaction with caching
 const getGasPriceFromTx = (tx) => {

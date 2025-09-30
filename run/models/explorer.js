@@ -2,7 +2,7 @@
 const {
   Model
 } = require('sequelize');
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const { sanitize, slugify } = require('../lib/utils');
 const { isStripeEnabled } = require('../lib/flags');
 const { getDemoUserId, getAppDomain } = require('../lib/env');
@@ -575,7 +575,7 @@ module.exports = (sequelize, DataTypes) => {
     themes: DataTypes.JSON,
     token: DataTypes.STRING,
     totalSupply: DataTypes.STRING,
-    shouldSync: DataTypes.BOOLEAN,
+    shouldSync: { type: DataTypes.BOOLEAN, defaultValue: true },
     shouldEnforceQuota: DataTypes.BOOLEAN,
     isDemo: DataTypes.BOOLEAN,
     gasAnalyticsEnabled: DataTypes.BOOLEAN,
@@ -584,12 +584,8 @@ module.exports = (sequelize, DataTypes) => {
     hooks: {
         afterCreate(explorer, options) {
             const afterCreateFn = () => {
-                if (!explorer.isDemo) {
-                    analytics.track(explorer.userId, 'explorer:explorer_create', {
-                        is_demo: false
-                    });
-                    analytics.shutdown();
-                }
+                // analytics disabled in self-hosted mode
+                return true;
             };
             return options.transaction ? options.transaction.afterCommit(afterCreateFn) : afterCreateFn();
         },

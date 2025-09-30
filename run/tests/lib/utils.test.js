@@ -1,4 +1,4 @@
-const ethers = require('ethers');
+const BigNumber = require('../../lib/bigNumberShim');
 const {
     sanitize,
     stringifyBns,
@@ -34,7 +34,7 @@ describe('sanitize', () => {
     });
 
     it('Should stringify BigNumber', () => {
-        const obj = { blockNumber: ethers.BigNumber.from('123456') };
+        const obj = { blockNumber: BigNumber.from('123456') };
         expect(sanitize(obj)).toEqual({ blockNumber: '123456' });
     });
 
@@ -63,7 +63,7 @@ describe('stringifyBns', () => {
         const obj = {
             a: 123,
             b: '1234',
-            c: ethers.BigNumber.from('123456')
+            c: BigNumber.from('123456')
         };
         expect(stringifyBns(obj)).toEqual({
             a: 123,
@@ -76,7 +76,7 @@ describe('stringifyBns', () => {
        const obj = {
             a: 123,
             b: '1234',
-            c: ethers.BigNumber.from('123456'),
+            c: BigNumber.from('123456'),
             d: () => 'Hi'
         };
         expect(stringifyBns(obj)).toEqual({

@@ -1,8 +1,8 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 
 export const sendTransaction = ({ ethereum, address, abi, signature, params, options }) => {
     return new Promise((resolve, reject) => {
-        const provider = new ethers.providers.Web3Provider(ethereum, 'any');
+        const provider = new ethers.Web3Provider(ethereum, 'any');
         const signer = provider.getSigner();
         const contract = new ethers.Contract(address, abi, signer);
         contract.populateTransaction[signature](...params, options)

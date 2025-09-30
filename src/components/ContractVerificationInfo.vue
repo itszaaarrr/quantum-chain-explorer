@@ -56,7 +56,7 @@
 import { ref, computed } from 'vue';
 import FormattedSolVar from './FormattedSolVar.vue';
 import ContractCodeEditor from './ContractCodeEditor.vue';
-const ethers = require('ethers');
+import * as ethers from '@armchain-ethersv6/ethers';
 
 // Props
 const props = defineProps({
@@ -95,14 +95,14 @@ const zeroXifiedConstructorArguments = computed(() => {
 });
 
 const decodedConstructorArguments = computed(() => {
-    const iface = new ethers.utils.Interface(props.contract.abi);
-    const constructorInputs = JSON.parse(iface.deploy.format(ethers.utils.FormatTypes.json)).inputs;
+    const iface = new ethers.Interface(props.contract.abi);
+    const constructorInputs = iface.deploy.inputs;
 
     /*
         This won't handle well tuples in tuples, but hopefully it'll be good enough for now.
         I'd say that I'll improve later, but we all know it's probably never going to happen
     */
-    const decodedInputs = ethers.utils.defaultAbiCoder.decode(iface.deploy.inputs.map(i => {
+    const decodedInputs = ethers.AbiCoder.defaultAbiCoder().decode(iface.deploy.inputs.map(i => {
         if (i.type == 'tuple')
             return `tuple(${i.components.map(c => c.type).join(',')})`;
         else

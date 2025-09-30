@@ -67,5 +67,15 @@ module.exports = {
     getMailjetPublicKey: () => process.env.MAILJET_PUBLIC_KEY,
     getMailjetPrivateKey: () => process.env.MAILJET_PRIVATE_KEY,
     getMailjetSender: () => process.env.MAILJET_SENDER,
-    getEnv: (env) => process.env[env]
+    getEnv: (env) => process.env[env],
+    getPusherAppId: () => process.env.PUSHER_APP_ID || '',
+    getPusherAppKey: () => process.env.PUSHER_APP_KEY || '',
+    getPusherAppSecret: () => process.env.PUSHER_APP_SECRET || '',
+    getPusherAppCluster: () => process.env.PUSHER_APP_CLUSTER || '',
+    // Single-tenant bootstrap
+    singleTenantName: () => process.env.SINGLE_TENANT_NAME,
+    singleTenantRpc: () => process.env.SINGLE_TENANT_RPC,
+    singleTenantPublic: () => ['1','true','yes'].includes(String(process.env.SINGLE_TENANT_PUBLIC||'').toLowerCase()),
+    singleTenantDomain: () => process.env.SINGLE_TENANT_DOMAIN || 'localhost:8080',
+    singleTenantChainId: () => process.env.SINGLE_TENANT_CHAIN_ID || 3
 };

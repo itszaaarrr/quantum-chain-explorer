@@ -1,10 +1,10 @@
- const ethers = require('ethers');
+ const ethers = require('@armchain-ethersv6/ethers');
 
 const SELECTORS = require('./abis/selectors.json');
 
 const findSelectors = (abi, pattern) => {
     try {
-        const iface = new ethers.utils.Interface(abi);
+        const iface = new ethers.Interface(abi);
 
         for (let i = 0; i < pattern.functions.length; i++) {
             try {

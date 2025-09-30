@@ -1,4 +1,4 @@
-import * as ethers from 'ethers';
+import * as ethers from '@armchain-ethersv6/ethers';
 
 import SELECTORS from '../abis/selectors.json';
 import ERC20_ABI from '../abis/erc20.json';
@@ -167,7 +167,7 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
 
 const findSelectors = (abi, pattern) => {
     try {
-        const iface = new ethers.utils.Interface(abi);
+        const iface = new ethers.Interface(abi);
 
         for (let i = 0; i < pattern.functions.length; i++) {
             try {

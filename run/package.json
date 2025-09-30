@@ -32,6 +32,7 @@
     "bullmq": "^5.1.0",
     "cls-hooked": "^4.2.2",
     "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
     "ethers": "^5.6.4",
     "express": "^4.17.3",
     "express-rate-limit": "^6.7.0",

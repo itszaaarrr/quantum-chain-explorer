@@ -47,7 +47,7 @@
 <script setup>
 import { ref, onMounted, computed, inject } from 'vue';
 import { useRoute } from 'vue-router';
-import { utils as ethersUtils } from 'ethers';
+import { commify } from '../lib/bigNumberShim';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useExplorerStore } from '../stores/explorer';
 import { useEnvStore } from '../stores/env';
@@ -92,8 +92,6 @@ const gasPrice = ref(null);
 const isUserAdmin = computed(() => envStore.isAdmin);
 const isNotOverviewPage = computed(() => route.path !== '/' && route.path !== '/overview');
 
-// Methods
-const commify = ethersUtils.commify;
 
 const processContracts = async () => {
     processingContracts.value = true;

@@ -1,7 +1,7 @@
 import '../mocks/ethers';
 import '../mocks/rpc';
 
-import * as ethers from 'ethers';
+import * as ethers from '@armchain-ethersv6/ethers';
 import { isErc20, isErc721, findPatterns, formatErc721Metadata } from '@/lib/contract';
 import { ContractConnector, ERC721Connector } from '@/lib/rpc';
 import DSProxyContract from '../fixtures/DSProxyContract';

@@ -2,8 +2,7 @@
 const {
   Model
 } = require('sequelize');
-const ethers = require('ethers');
-const BigNumber = ethers.BigNumber;
+const BigNumber = require('../lib/bigNumberShim');
 const { trigger } = require('../lib/pusher');
 const { enqueue } = require('../lib/queue');
 
@@ -29,16 +28,16 @@ module.exports = (sequelize, DataTypes) => {
     async insertAnalyticEvent(sequelizeTransaction) {
         const transaction = await this.getTransaction();
         const gasPrice = this.effectiveGasPrice || this.raw.gasPrice || transaction.gasPrice;
-        const transactionFee = BigNumber.from(this.gasUsed.toString()).mul(BigNumber.from(gasPrice.toString()));
+        const transactionFee = BigNumber.mul(BigNumber.from(String(this.gasUsed)), BigNumber.from(String(gasPrice)));
 
         return sequelize.models.TransactionEvent.create({
             workspaceId: this.workspaceId,
             transactionId: transaction.id,
             blockNumber: this.blockNumber,
             timestamp: transaction.timestamp,
-            transactionFee: transactionFee.toString(),
-            gasPrice: BigNumber.from(gasPrice).toString(),
-            gasUsed: BigNumber.from(this.gasUsed).toString(),
+            transactionFee: BigNumber.toString(transactionFee),
+            gasPrice: BigNumber.toString(BigNumber.from(String(gasPrice))),
+            gasUsed: BigNumber.toString(BigNumber.from(String(this.gasUsed))),
             from: this.from,
             to: this.to
         }, { transaction: sequelizeTransaction });

@@ -1,4 +1,4 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const moment = require('moment');
 const db = require('./firebase');
 const logger = require('./logger');
@@ -12,7 +12,7 @@ const _getFunctionSignatureForTransaction = (transaction, abi) => {
         if (!transaction || !abi)
             return null;
 
-        var jsonInterface = new ethers.utils.Interface(abi);
+        var jsonInterface = new ethers.Interface(abi);
 
         var parsedTransactionData = jsonInterface.parseTransaction(transaction);
         var fragment = parsedTransactionData.functionFragment;
@@ -102,7 +102,7 @@ const processTransactions = async (transactionIds) => {
             try {
                 const provider = getProvider(workspace.rpcServer);
                 const res = await provider.call({ to: transaction.to, data: transaction.data }, transaction.blockNumber);
-                const reason = ethers.utils.toUtf8String('0x' + res.substr(138));
+                const reason = ethers.toUtf8String('0x' + res.substr(138));
                 errorObject = { parsed: true, message: reason };
             } catch(error) {
                 if (error.response) {
