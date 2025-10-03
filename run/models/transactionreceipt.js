@@ -58,7 +58,7 @@ module.exports = (sequelize, DataTypes) => {
         const afterCommitFn = async () => {
             if (this.status == 0) {
                 await enqueue('processTransactionError', `processTransactionError-${this.workspaceId}-${this.transactionHash}`, { transactionId: this.transactionId }, 1);
-                trigger(`private-failedTransactions;workspace=${this.workspaceId}`, 'new', this.toJSON());
+                trigger(`private-failedTransactions`, 'new', this.toJSON());
             }
 
             return transaction.triggerEvents();

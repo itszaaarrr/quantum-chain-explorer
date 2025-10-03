@@ -23,7 +23,6 @@ module.exports = (sequelize, DataTypes) => {
     static associate(models) {
       Explorer.belongsTo(models.User, { foreignKey: 'userId', as: 'admin' });
       Explorer.belongsTo(models.Workspace, { foreignKey: 'workspaceId', as: 'workspace' });
-      Explorer.hasOne(models.StripeSubscription, { foreignKey: 'explorerId', as: 'stripeSubscription' });
       Explorer.hasOne(models.ExplorerFaucet, { foreignKey: 'explorerId', as: 'faucet' });
       Explorer.hasOne(models.ExplorerV2Dex, { foreignKey: 'explorerId', as: 'v2Dex' });
       Explorer.hasMany(models.ExplorerDomain, { foreignKey: 'explorerId', as: 'domains' });
@@ -112,25 +111,14 @@ module.exports = (sequelize, DataTypes) => {
     }
 
     static async findByDomain(domain) {
-        const explorerDomain = await sequelize.models.ExplorerDomain.findOne({
+        return Explorer.findOne({
             where: { domain },
-            attributes: ['domain'],
-            include: [
-                {
-                    model: Explorer,
-                    as: 'explorer',
-                    attributes: ['id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 'themes', 'userId', 'workspaceId', 'gasAnalyticsEnabled', 'isDemo', 'totalSupply', 'displayTopAccounts'],
+            attributes: [
+                'id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 
+                'themes', 'userId', 'workspaceId', 'gasAnalyticsEnabled', 
+                'isDemo', 'totalSupply', 'displayTopAccounts'
+            ],
                     include: [
-                        {
-                            model: sequelize.models.StripeSubscription,
-                            attributes: ['id', 'stripePlanId'],
-                            as: 'stripeSubscription',
-                            include: {
-                                model: sequelize.models.StripePlan,
-                                attributes: ['capabilities'],
-                                as: 'stripePlan',
-                            }
-                        },
                         {
                             model: sequelize.models.User,
                             attributes: ['firebaseUserId'],
@@ -139,76 +127,8 @@ module.exports = (sequelize, DataTypes) => {
                         {
                             model: sequelize.models.Workspace,
                             attributes: [
-                                'id', 'name', 'storageEnabled', 'defaultAccount', 'gasPrice', 'gasLimit', 'erc721LoadingEnabled', 'statusPageEnabled', 'public',
-                                [sequelize.literal('CASE WHEN tracing IS NOT NULL THEN true ELSE false END'), 'tracing']
-                            ],
-                            as: 'workspace',
-                            include: [
-                                {
-                                    model: sequelize.models.CustomField,
-                                    as: 'packages',
-                                    attributes: ['function']
-                                },
-                                {
-                                    model: sequelize.models.CustomField,
-                                    as: 'functions',
-                                    attributes: ['function']
-                                },
-                                {
-                                    model: sequelize.models.OrbitChainConfig,
-                                    as: 'orbitConfig',
-                                    attributes: ['parentChainExplorer']
-                                }
-                            ]
-                        },
-                        {
-                            model: sequelize.models.ExplorerFaucet,
-                            as: 'faucet',
-                            attributes: ['id', 'address', 'amount', 'interval', 'active'],
-                            where: { active: true },
-                            required: false
-                        },
-                        {
-                            model: sequelize.models.ExplorerV2Dex,
-                            as: 'v2Dex',
-                            attributes: ['id', 'routerAddress', 'active'],
-                            required: false
-                        }
-                    ]
-                }
-            ]
-        });
-        if (!explorerDomain)
-            return null;
-
-        const explorer = explorerDomain.explorer;
-
-        if (explorer)
-            return explorer.stripeSubscription && explorer.stripeSubscription.stripePlan.capabilities.customDomain ? explorer : null;
-        else
-            return Explorer.findOne({
-                attributes: ['id', 'chainId', 'domain', 'name', 'rpcServer', 'slug', 'token', 'themes', 'totalSupply', 'displayTopAccounts'],
-                where: { domain: domain },
-                include: [
-                    {
-                        model: sequelize.models.StripeSubscription,
-                        attributes: ['id', 'stripePlanId'],
-                        as: 'stripeSubscription',
-                        include: {
-                            model: sequelize.models.StripePlan,
-                            attributes: ['capabilities'],
-                            as: 'stripePlan',
-                        }
-                    },
-                    {
-                        model: sequelize.models.User,
-                        attributes: ['firebaseUserId'],
-                        as: 'admin'
-                    },
-                    {
-                        model: sequelize.models.Workspace,
-                        attributes: [
-                            'id', 'name', 'storageEnabled', 'defaultAccount', 'gasPrice', 'gasLimit', 'erc721LoadingEnabled', 'statusPageEnabled', 'public',
+                        'id', 'name', 'storageEnabled', 'defaultAccount', 'gasPrice', 
+                        'gasLimit', 'erc721LoadingEnabled', 'statusPageEnabled', 'public',
                             [sequelize.literal('CASE WHEN tracing IS NOT NULL THEN true ELSE false END'), 'tracing']
                         ],
                         as: 'workspace',
@@ -313,126 +233,12 @@ module.exports = (sequelize, DataTypes) => {
         return this.createFaucet({ address, privateKey, amount, interval, active: true }, { transaction });
     }
 
-    async isActive() {
-        const subscription = await this.getStripeSubscription();
-        const hasReachedTransactionQuota = await this.hasReachedTransactionQuota();
-
-        return subscription && subscription.status == 'active' && !hasReachedTransactionQuota;
-    }
-
-    async getTransactionQuota() {
-        if (!this.shouldEnforceQuota)
-            return 0;
-
-        const stripeSubscription = await this.getStripeSubscription({ include: ['stripePlan', 'stripeQuotaExtension']});
-        if (!stripeSubscription)
-            return 0;
-
-        const extraQuota = stripeSubscription.stripeQuotaExtension && stripeSubscription.stripeQuotaExtension.quota;
-
-        return stripeSubscription.stripePlan.capabilities.txLimit + extraQuota;
-    }
-
-    async hasReachedTransactionQuota() {
-        if (!this.shouldEnforceQuota)
-            return false;
-
-        const stripeSubscription = await this.getStripeSubscription({ include: ['stripePlan', 'stripeQuotaExtension']});
-        if (!stripeSubscription)
-            return false;
-
-        const baseQuota = stripeSubscription.stripePlan.capabilities.txLimit;
-        const extraQuota = stripeSubscription.stripeQuotaExtension && stripeSubscription.stripeQuotaExtension.quota;
-        return baseQuota > 0 && stripeSubscription.transactionQuota > baseQuota + extraQuota;
-    }
-
-    async hasTooManyFailedAttempts() {
-        const workspace = await this.getWorkspace({ include: 'rpcHealthCheck' });
-        if (workspace.rpcHealthCheck && workspace.rpcHealthCheck.failedAttempts <= MAX_RPC_ATTEMPTS)
-            return true;
-        return false;
-    }
-
-    async safeCreateDomain(domain, transaction) {
-        if (!domain) throw new Error('Missing parameter');
-
-        const existingDomain = await sequelize.models.ExplorerDomain.findOne({
-            where: { domain }
-        });
-
-        if (existingDomain)
-            throw new Error('This domain is already used.');
-
-        return this.createDomain({ domain }, { transaction });
-    }
-
-    safeCreateSubscription(stripePlanId, stripeId, cycleEndsAt, status) {
-        if (!stripePlanId || !cycleEndsAt || !status) throw new Error('Missing parameter');
-
-        if (['active', 'trial', 'trial_with_card'].indexOf(status) == -1)
-            throw new Error('Invalid subscription status');
-
-        return this.createStripeSubscription({ stripePlanId, stripeId, cycleEndsAt, status });
-    }
-
-    async migrateDemoTo(userId, stripeSubscriptionData) {
-        if  (!userId || !stripeSubscriptionData) throw new Error('Missing parameter');
-
-        const workspace = await this.getWorkspace();
-        if (!workspace)
-            throw new Error('Cannot find workspace.');
-
-        if (workspace.userId != getDemoUserId() || this.userId != getDemoUserId())
-            throw new Error('Not allowed');
-
-        const stripePlan = await sequelize.models.StripePlan.findOne({ where: { stripePriceId: stripeSubscriptionData.plan.id}});
-        if (!stripePlan)
-            throw new Error('Invalid plan');
-
-        return sequelize.transaction(async transaction => {
-            const newUser = await sequelize.models.User.findByPk(userId);
-            const dataRetentionLimit = stripePlan.capabilities.txLimit || 0;
-
-            await newUser.update({ currentWorkspaceId: workspace.id }, { transaction });
-            await workspace.update({ userId, dataRetentionLimit }, { transaction });
-            await this.update({ userId, themes: { light: {} }, isDemo: false }, { transaction });
-
-            return this;
-        });
-    }
-
-    async canUseCapability(capability) {
-        if (['customDomain', 'branding', 'nativeToken', 'totalSupply', 'statusPage'].indexOf(capability) < 0)
-            return false;
-        
-        if (!isStripeEnabled())
-            return true;
-
-        const subscription = await this.getStripeSubscription({
-            include: 'stripePlan'
-        });
-
-        return subscription && subscription.stripePlan.capabilities[capability];
-    }
-
-    async safeDelete(opts = { deleteSubscription: false }) {
-        const stripeSubscription = await this.getStripeSubscription();
-        if (
-            !stripeSubscription ||
-            stripeSubscription && stripeSubscription.isPendingCancelation ||
-            stripeSubscription && opts.deleteSubscription ||
-            !isStripeEnabled()
-        ) {
+    async safeDelete() {
             const transaction = await sequelize.transaction();
             try {
-                if (stripeSubscription && opts.deleteSubscription)
-                    await stripeSubscription.destroy({ transaction });
-
                 const domains = await this.getDomains();
                 for (let i = 0; i < domains.length; i++)
                     await domains[i].destroy({ transaction });
-                if (stripeSubscription)
-                    await stripeSubscription.destroy({ transaction });
 
                 const workspace = await this.getWorkspace();
                 await workspace.update({ public: false, rpcHealthCheckEnabled: false, integrityCheckStartBlockNumber: null }, { transaction });
@@ -452,44 +258,6 @@ module.exports = (sequelize, DataTypes) => {
                 await transaction.rollback();
                 throw error;
             }
-        } else if (stripeSubscription.isActive)
-            throw new Error(`Can't delete explorer with an active subscription. Cancel it and wait until the end of the billing period.`);
-        else
-            throw new Error('Error deleting the explorer. Please retry');
-    }
-
-    async resetTransactionQuota() {
-        const stripeSubscription = await this.getStripeSubscription();
-        return stripeSubscription.update({ transactionQuota: 0 });
-    }
-
-    async safeUpdateSubscription(stripePlanId, stripeId, cycleEndsAt, status) {
-        if (!stripePlanId || !cycleEndsAt || !status) throw new Error('Missing parameter');
-
-        if (sequelize.models.StripeSubscription.rawAttributes.status.values.indexOf(status) == -1)
-            throw new Error('Invalid subscription status');
-
-        const stripeSubscription = await this.getStripeSubscription();
-
-        return stripeSubscription.update(sanitize({ stripePlanId, stripeId, cycleEndsAt, status }));
-    }
-
-    async safeCancelSubscription() {
-        const stripeSubscription = await this.getStripeSubscription();
-        if (stripeSubscription)
-            return stripeSubscription.update({ status: 'pending_cancelation' });
-    }
-
-    async safeRevertSubscriptionCancelation() {
-        const stripeSubscription = await this.getStripeSubscription();
-        if (stripeSubscription)
-            return stripeSubscription.update({ status: 'active' });
-    }
-
-    async safeDeleteSubscription() {
-        const stripeSubscription = await this.getStripeSubscription();
-        if (stripeSubscription)
-            return stripeSubscription.destroy();
     }
 
     async safeUpdateSettings(settings) {
@@ -502,22 +270,12 @@ module.exports = (sequelize, DataTypes) => {
         });
 
         if (Object.keys(filteredSettings).length > 0) {
-            if (filteredSettings['token']) {
-                const isNativeTokenAllowed = await this.canUseCapability('nativeToken');
-                if (!isNativeTokenAllowed)
-                    throw new Error('Upgrade your plan to customize your native token symbol.');
-            }
-
-            if (filteredSettings['totalSupply']) {
-                const isTotalSupplyAllowed = await this.canUseCapability('totalSupply');
-                if (!isTotalSupplyAllowed)
-                    throw new Error('Upgrade your plan to display a total supply.');
-            }
-
             if (filteredSettings['slug'] && filteredSettings['slug'] != this.slug) {
-                const existingExplorer = await sequelize.models.Explorer.findOne({ where: { slug: filteredSettings['slug'] }});
+                const existingExplorer = await sequelize.models.Explorer.findOne({ 
+                    where: { slug: filteredSettings['slug'] }
+                });
                 if (existingExplorer)
-                    throw new Error('This domain is not available');
+                    throw new Error('This slug is not available');
                 filteredSettings['slug'] = slugify(filteredSettings['slug']);
             }
 

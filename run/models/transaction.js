@@ -493,7 +493,7 @@ module.exports = (sequelize, DataTypes) => {
                 });
 
                 for (let i = 0; i < storedTokenTransfers.length; i++)
-                    trigger(`private-contractLog;workspace=${this.workspaceId};contract=${tokenTransfers[i].address}`, 'new', null);
+                    trigger(`private-contractLog;contract=${tokenTransfers[i].address}`, 'new', null);
 
                 for (let i = 0; i < storedTokenTransfers.length; i++) {
                     const tokenTransfer = storedTokenTransfers[i];
@@ -646,11 +646,11 @@ module.exports = (sequelize, DataTypes) => {
             to: this.to
         };
 
-        trigger(`private-transactions;workspace=${this.workspaceId}`, 'new', data);
+        trigger(`private-transactions`, 'new', data);
         if (this.to)
-            trigger(`private-transactions;workspace=${this.workspaceId};address=${this.to}`, 'new', data);
+            trigger(`private-transactions;address=${this.to}`, 'new', data);
         
-        return trigger(`private-transactions;workspace=${this.workspaceId};address=${this.from}`, 'new', data);
+        return trigger(`private-transactions;address=${this.from}`, 'new', data);
     };
 
     safeCreateTransactionTrace(steps) {

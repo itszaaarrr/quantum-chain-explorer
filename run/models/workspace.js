@@ -53,6 +53,15 @@ module.exports = (sequelize, DataTypes) => {
         });
     }
 
+
+    static findWorkspaceByName(name) {
+        return Workspace.findOne({
+            where: {
+                name: name,
+            }
+        });
+    }
+
     static findByUserIdAndName(userId, name) {
         return Workspace.findOne({
             where: {

@@ -188,7 +188,11 @@ onMounted(() => {
 
 onUnmounted(() => {
     if (pusherUnsubscribe) {
-        pusherUnsubscribe();
+        if (typeof pusherUnsubscribe.unbind === 'function') {
+            pusherUnsubscribe.unbind();
+        } else if (typeof pusherUnsubscribe === 'function') {
+            pusherUnsubscribe();
+        }
     }
 });
 

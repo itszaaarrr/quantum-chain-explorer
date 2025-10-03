@@ -2478,19 +2478,13 @@ const getContractLogs = async (workspaceId, address, signature, page, itemsPerPa
     };
 };
 
-const storeContractDataWithWorkspaceId = async (workspaceId, address, data = {}) => {
-    if (!workspaceId || !address) throw new Error('Missing parameter.');
+const storeContractDataWithWorkspaceId = async (workspaceId, address, data, transaction) => {
+    if (!workspaceId || !address || !data) throw new Error('Missing parameter.');
 
     const workspace = await Workspace.findByPk(workspaceId);
+    if (!workspace) throw new Error('Workspace not found.');
 
-    if (!workspace)
-        throw new Error('Cannot find workspace');
-
-    const contract = await workspace.safeCreateOrUpdateContract({
-        address: address,
-        ...data
-    });
-
+    const contract = await workspace.safeCreateOrUpdateContract({ address: address, ...data }, transaction);
     return contract ? contract.toJSON() : null;
 };
 
@@ -3011,6 +3005,22 @@ const storeTransactionTokenTransfers = async (userId, workspace, transactionHash
     }
 };
 
+const storeTransactionTokenTransfersWithWorkspaceId = async (workspaceId, transactionHash, tokenTransfers) => {
+    if (!workspaceId || !transactionHash || !tokenTransfers) throw new Error('Missing parameter.');
+    
+    if (tokenTransfers.length) {
+        const workspace = await Workspace.findByPk(workspaceId);
+        if (!workspace) throw new Error('Workspace not found.');
+
+        const transaction = await workspace.findTransaction(transactionHash);
+        if (!transaction)
+            throw new Error(`Couldn't find transaction`);
+
+        for (let i = 0; i < tokenTransfers.length; i++)
+            await transaction.safeCreateTokenTransfer(tokenTransfers[i]);
+    }
+};
+
 const storeContractData = async (userId, workspace, address, data, transaction) => {
     if (!userId || !workspace || !address || !data) throw new Error('Missing parameter.');
 
@@ -3020,7 +3030,7 @@ const storeContractData = async (userId, workspace, address, data, transaction) 
 };
 
 const getContract = async (userId, workspaceId, address) => {
-    if (!userId || !workspaceId || !address) throw new Error('Missing parameter.');
+    if (!userId || !workspaceId || !address) throw new Error('Missing parameter');
 
     const user = await User.findByPk(parseInt(userId));
     
@@ -3034,7 +3044,7 @@ const getContract = async (userId, workspaceId, address) => {
 };
 
 const getContractData = async (userId, workspace, address) => {
-    if (!userId || !workspace || !address) throw new Error('Missing parameter.');
+    if (!userId || !workspace || !address) throw new Error('Missing parameter');
     
     const user = await User.findByAuthIdWithWorkspace(userId, workspace);
     const contract = await user.workspaces[0].findContractByAddress(address);
@@ -3175,10 +3185,19 @@ const getUserbyStripeCustomerId = async (stripeCustomerId) => {
 };
 
 const getUnprocessedContracts = async (userId, workspace) => {
-    if (!userId || !workspace) throw new Error('Missing parameter.');
+    if (!userId || !workspace) throw new Error('Missing parameter');
 
     const user = await User.findByAuthIdWithWorkspace(userId, workspace);
     const contracts = await user.workspaces[0].getUnprocessedContracts();
+    return contracts.map(c => c.toJSON());
+};
+
+const getWorkspaceUnprocessedContracts = async (workspaceName) => {
+    if (!workspaceName) throw new Error('Missing parameter');
+
+    const workspace = await Workspace.findWorkspaceByName(workspaceName);
+    if (!workspace) throw new Error('Workspace not found.');
+    const contracts = await workspace.getUnprocessedContracts();
     return contracts.map(c => c.toJSON());
 };
 
@@ -3255,13 +3274,14 @@ const getPublicExplorerParamsByDomain = async (domain) => {
    return explorer ? explorer.toJSON() : null;
 };
 
-const getContractDeploymentTxByAddress = async (userId, workspaceId, address) => {
-    if (!userId || !workspaceId || !address) throw new Error('Missing parameter.');
+const getContractDeploymentTxByAddress = async (workspaceId, address) => {
+    if (!workspaceId || !address) throw new Error('Missing parameter.');
 
-    const user = await User.findByPk(userId);
+    const workspace = await Workspace.findByPk(workspaceId);
+    if (!workspace)
+        throw new Error('Cannot find workspace');
 
-    const workspaces = await user.getWorkspaces({ where: { id: workspaceId }});
-    const transactions = await workspaces[0].getTransactions({
+    const transactions = await workspace.getTransactions({
         where: { '$receipt.contractAddress$': address },
         include: 'receipt'
     });
@@ -3292,7 +3312,7 @@ const updateUserPlan = async (userId, plan) => {
 };
 
 const getContractTransactions = async (userId, workspace, address) => {
-    if (!userId || !workspace || !address) throw new Error('Missing parameter.');
+    if (!userId || !workspace || !address) throw new Error('Missing parameter');
 
     const user = await User.findByAuthIdWithWorkspace(userId, workspace);
     const transactions = await user.workspaces[0].getTransactions({
@@ -3520,7 +3540,9 @@ module.exports = {
     getL2TransactionOrbitWithdrawals: getL2TransactionOrbitWithdrawals,
     getL2TransactionForOrbitWithdrawalClaim: getL2TransactionForOrbitWithdrawalClaim,
     getWorkspaceOrbitDeposits: getWorkspaceOrbitDeposits,
+    getWorkspaceUnprocessedContracts: getWorkspaceUnprocessedContracts,
     updateOrbitConfig: updateOrbitConfig,
     getOrbitConfig: getOrbitConfig,
-    createOrbitConfig: createOrbitConfig
+    createOrbitConfig: createOrbitConfig,
+    storeTransactionTokenTransfersWithWorkspaceId: storeTransactionTokenTransfersWithWorkspaceId
 };

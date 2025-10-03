@@ -1,140 +1,147 @@
 const Pusher = require('pusher-js');
 import { storeToRefs } from 'pinia';
 import { useEnvStore } from '../stores/env';
-import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useUserStore } from '../stores/user';
 import { sanitize } from '../lib/utils';
 Pusher.logToConsole = import.meta.env.NODE_ENV == 'development' && true;
 
 export default {
     install(app) {
-        let envStore, currentWorkspaceStore, userStore, apiToken, pusher;
+        let envStore, userStore, apiToken, pusher;
+        let isInitialized = false;
 
         const $pusher = {
             init() {
+                if (isInitialized && pusher)
+                    return pusher;
+
                 envStore = useEnvStore();
-                currentWorkspaceStore = useCurrentWorkspaceStore();
                 userStore = useUserStore();
-                apiToken = localStorage.getItem('apiToken');
+                apiToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
 
                 pusher = envStore.soketiKey ?
                     new Pusher(envStore.soketiKey, {
                         wsHost: envStore.soketiHost,
-                        wsPort: envStore.soketiPort,
+                        wsPort: envStore.soketiPort || 80,
+                        wssPort: envStore.soketiWssPort || 443,
                         forceTLS: envStore.soketiForceTLS,
                         enabledTransports: ['ws', 'wss'],
                         userAuthentication: {
-                            headersProvider: () => apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {}
+                            headersProvider: () => {
+                                const token = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                                return token ? { 'Authorization': `Bearer ${token}` } : {}
+                            }
                         },
                         channelAuthorization: {
                             endpoint: `${envStore.apiRoot}/api/pusher/authorization`,
-                            headersProvider: () => apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {},
+                            headersProvider: () => {
+                                const token = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                                return token ? { 'Authorization': `Bearer ${token}` } : {}
+                            },
                             params: sanitize({
-                                    firebaseUserId: storeToRefs(userStore).firebaseUserId.value,
-                                    workspace: storeToRefs(currentWorkspaceStore).name.value
+                                firebaseUserId: storeToRefs(userStore).firebaseUserId.value
                             })
                         }
                     }) : {
                         subscribe: () => ({ bind: () => {}, unbind: () => {} }),
                         unsubscribe: () => {}
                     };
+
+                isInitialized = true;
+                return pusher;
             },
 
             onNewContractLog(handler, address, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-contractLog;workspace=${workspaceId};contract=${address}`;
+                const channelString = `private-contractLog;contract=${address}`;
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onUpdatedAccount(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-accounts;workspace=${workspaceId}`;
+                const channelString = `private-accounts`;
                 const channel = pusher.subscribe(channelString);
                 channel.bind('updated', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewFailedTransactions(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channel = pusher.subscribe(`private-failedTransactions;workspace=${workspaceId}`);
-                return channel.bind('new', handler, context);
+                const channelString = `private-failedTransactions`;
+                const channel = pusher.subscribe(channelString);
+                channel.bind('new', handler, context);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewProcessableTransactions(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channel = pusher.subscribe(`private-processableTransactions;workspace=${workspaceId}`);
-                return channel.bind('new', handler, context);
+                const channelString = `private-processableTransactions`;
+                const channel = pusher.subscribe(channelString);
+                channel.bind('new', handler, context);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewBlock(handler, context) {
-                const workspaceId = useCurrentWorkspaceStore().id;
-                if (!workspaceId) return () => {}; // workspace not ready; no-op subscription
-                const channelString = `private-blocks;workspace=${workspaceId}`;
+                const channelString = `private-blocks`;
                 const channel = pusher.subscribe(channelString);
-                return channel.bind('new', handler, context);
+                channel.bind('new', handler, context);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewContract(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channel = pusher.subscribe(`private-contracts;workspace=${workspaceId}`);
-                return channel.bind('new', handler, context);
+                const channelString = `private-contracts`;
+                const channel = pusher.subscribe(channelString);
+                channel.bind('new', handler, context);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onDestroyedContract(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-contracts;workspace=${workspaceId}`;
+                const channelString = `private-contracts`;
                 const channel = pusher.subscribe(channelString);
-                return channel.bind('destroyed', handler, context);
+                channel.bind('destroyed', handler, context);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewTransaction(handler, context, address) {
-                const workspaceId = useCurrentWorkspaceStore().id;
-                if (!workspaceId) return () => {}; // workspace not ready; no-op subscription
-                const params = [`workspace=${workspaceId}`];
-                if (address)
-                    params.push(`address=${address}`)
-                const channelString = `private-transactions;${params.join(';')}`;
+                const params = [];
+                if (address) params.push(`address=${address}`);
+                const channelString = params.length ? `private-transactions;${params.join(';')}` : `private-transactions`;
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewToken(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-tokens;workspace=${workspaceId}`;
+                const channelString = `private-tokens`;
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewNft(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-nft;workspace=${workspaceId}`;
+                const channelString = `private-nft`;
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onUserUpdated(handler, context) {
-                const userId = userStore.id;
+                const userId = useUserStore().id;
+                if (!userId) return { unbind: () => {} };
                 const channelString = `private-cache-users;id=${userId}`;
                 const channel = pusher.subscribe(channelString);
                 channel.bind('updated', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewBlockEvent(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-cache-block-events;workspace=${workspaceId}`;
+                const channelString = `private-cache-block-events`;
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             }
         }
 
         app.config.globalProperties.$pusher = $pusher;
         app.provide('$pusher', $pusher);
+        $pusher.init();
     }
 };

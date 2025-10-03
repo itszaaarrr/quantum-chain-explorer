@@ -9,7 +9,8 @@ export const useEnvStore = defineStore('env', {
         isSelfHosted: !!import.meta.env.VITE_IS_SELF_HOSTED,
         soketiHost: import.meta.env.VITE_SOKETI_HOST || window.location.hostname,
         soketiPort: import.meta.env.VITE_SOKETI_PORT && parseInt(import.meta.env.VITE_SOKETI_PORT),
-        soketiForceTLS: !!import.meta.env.VITE_SOKETI_FORCE_TLS,
+        soketiWssPort: import.meta.env.VITE_SOKETI_WSS_PORT && parseInt(import.meta.env.VITE_SOKETI_WSS_PORT),
+        soketiForceTLS: String(import.meta.env.VITE_SOKETI_FORCE_TLS).toLowerCase() === 'true' || String(import.meta.env.VITE_SOKETI_FORCE_TLS) === '1',
         soketiKey: import.meta.env.VITE_SOKETI_KEY || 'app-key',
         postHogApiKey: import.meta.env.VITE_POSTHOG_API_KEY,
         postHogApiHost: import.meta.env.VITE_POSTHOG_API_HOST,
@@ -18,6 +19,7 @@ export const useEnvStore = defineStore('env', {
         apiRoot: import.meta.env.VITE_API_ROOT || '',
         maxV2DexPairsForTrial: 20,
         nativeTokenAddress: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+        tokenSymbol: import.meta.env.VITE_TOKEN_SYMBOL || 'ETH',
         chains: {
             ethereum: {
                 slug: 'ethereum',

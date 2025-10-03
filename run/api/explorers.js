@@ -913,72 +913,56 @@ router.post('/', authMiddleware, async (req, res, next) => {
 
 router.get('/search', async (req, res, next) => {
     const data = req.query;
-
+    
     try {
         if (!data.domain)
             return managedError(new Error('Missing parameters.'), req, res);
 
-        let explorer;
-
-        // Workaround for saas version that is hosted on app.
-        if (!isSelfHosted() && data.domain == `app.${getAppDomain()}`)
-            return res.sendStatus(200);
-
-        if (data.domain == getAppDomain())
-            return res.sendStatus(200);
-
-        if (data.domain.endsWith(getAppDomain())) {
-            const slug = data.domain.split(`.${getAppDomain()}`)[0];
-            explorer = await db.getPublicExplorerParamsBySlug(slug);
-        }
-
-        if (!explorer)
-            explorer = await db.getPublicExplorerParamsByDomain(data.domain); // This method will return null if the current explorer plan doesn't have the "customDomain" capability
-
+        let explorer = await db.getPublicExplorerParamsByDomain(data.domain);
+        
         if (!explorer)
             return res.status(400).json({ error: "Couldn't find explorer.", mainDomain: getAppDomain() });
 
-        if (!explorer.stripeSubscription)
-            return res.status(400).json({ error: "This explorer is not active.", mainDomain: getAppDomain() });
-
-        const capabilities = explorer.stripeSubscription.stripePlan.capabilities;
-
+        // Simplified response - no capability checks needed
         const fields = {
             id: explorer.id,
             chainId: explorer.chainId,
             domain: explorer.domain,
-            domains: explorer.domains,
+            domains: [explorer.domain], // Single domain array
             name: explorer.name,
             rpcServer: explorer.rpcServer,
             slug: explorer.slug,
             admin: explorer.admin,
             workspace: explorer.workspace,
-            gasAnalyticsEnabled: explorer.gasAnalyticsEnabled,
-            displayTopAccounts: explorer.displayTopAccounts,
+            gasAnalyticsEnabled: false, // Disable gas analytics
+            displayTopAccounts: false, // Disable top accounts
             isDemo: explorer.isDemo,
-            mainDomain: getAppDomain()
+            mainDomain: getAppDomain(),
+            token: explorer.token || 'ARM', 
+            themes: explorer.themes || { light: {} }, // Default empty theme
+            totalSupply: null, // Always null - no total supply
+            adsEnabled: false // Disable all ads
         };
 
-        fields['token'] = capabilities.nativeToken ? explorer.token : 'ether';
-        fields['themes'] = capabilities.branding ? explorer.themes : { 'light': {}};
-        fields['totalSupply'] = capabilities.totalSupply ? explorer.totalSupply : null;
-        fields['adsEnabled'] = capabilities.adsEnabled == undefined || capabilities.adsEnabled == null ? true : capabilities.adsEnabled;
-
-        if (explorer.faucet && explorer.faucet.active)
-            fields['faucet'] = {
+        // Only include faucet if it exists and is active
+        if (explorer.faucet && explorer.faucet.active) {
+            fields.faucet = {
                 id: explorer.faucet.id,
                 address: explorer.faucet.address,
                 amount: explorer.faucet.amount,
                 interval: explorer.faucet.interval
             };
+        }
 
-        if (explorer.v2Dex && explorer.v2Dex.active)
-            fields['v2Dex'] = {
+        // Only include v2Dex if it exists and is active
+        if (explorer.v2Dex && explorer.v2Dex.active) {
+            fields.v2Dex = {
                 id: explorer.v2Dex.id,
                 routerAddress: explorer.v2Dex.routerAddress
             };
+        }
 
-            res.status(200).json({ explorer: fields });
+        res.status(200).json({ explorer: fields });
     } catch(error) {
         unmanagedError(error, req, next);
     }

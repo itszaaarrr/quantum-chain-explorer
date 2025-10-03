@@ -129,11 +129,11 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-    if (newTokenPusherHandler) {
-        newTokenPusherHandler();
+    if (newTokenPusherHandler && newTokenPusherHandler.unbind) {
+        newTokenPusherHandler.unbind();
     }
-    if (destroyedContractPusherHandler) {
-        destroyedContractPusherHandler.unbind(null, null);
+    if (destroyedContractPusherHandler && destroyedContractPusherHandler.unbind) {
+        destroyedContractPusherHandler.unbind();
     }
 });
 </script>

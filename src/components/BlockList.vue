@@ -160,7 +160,10 @@ onMounted(() => {
 
     // Set up Pusher channel handler
     if ($pusher) {
-        pusherChannelHandler = $pusher.onNewBlock(() => getBlocks(currentOptions));
+        pusherChannelHandler = $pusher.onNewBlock(() => {
+            console.log('onNewBlock fired');
+            getBlocks(currentOptions);
+        });
     }
 });
 

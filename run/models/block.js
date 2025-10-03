@@ -80,8 +80,7 @@ module.exports = (sequelize, DataTypes) => {
 
     async afterCreate(options) {
         const afterCreateFn = async () => {
-            if (Date.now() / 1000 - this.timestamp < 60 * 10)
-                trigger(`private-blocks;workspace=${this.workspaceId}`, 'new', { number: this.number, withTransactions: this.transactionsCount > 0 });
+            trigger(`private-blocks`, 'new', { number: this.number, withTransactions: this.transactionsCount > 0 });
 
             const workspace = await this.getWorkspace();
             if (workspace.public) {
@@ -227,8 +226,7 @@ module.exports = (sequelize, DataTypes) => {
         async afterSave(block, options) {
             const afterSaveFn = async () => {
                 // We only refresh the frontend in real time if that's a recent block to avoid spamming requests
-                if (Date.now() / 1000 - block.timestamp < 60 * 10)
-                  trigger(`private-blocks;workspace=${block.workspaceId}`, 'new', { number: block.number, withTransactions: block.transactionsCount > 0 });
+                trigger(`private-blocks`, 'new', { number: block.number, withTransactions: block.transactionsCount > 0 });
             };
 
             if (options.transaction)

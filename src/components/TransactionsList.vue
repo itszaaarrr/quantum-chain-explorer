@@ -220,7 +220,11 @@ onMounted(() => {
 
 onUnmounted(() => {
     if (pusherUnsubscribe.value) {
-        pusherUnsubscribe.value();
+        if (typeof pusherUnsubscribe.value.unbind === 'function') {
+            pusherUnsubscribe.value.unbind();
+        } else if (typeof pusherUnsubscribe.value === 'function') {
+            pusherUnsubscribe.value();
+        }
         pusherUnsubscribe.value = null;
     }
 });

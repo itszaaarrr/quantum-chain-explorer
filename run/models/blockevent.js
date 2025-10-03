@@ -20,7 +20,7 @@ module.exports = (sequelize, DataTypes) => {
     afterCreate(options) {
       const afterCreateFn = async () => {
         if (this.baseFeePerGas && this.priorityFeePerGas && this.priorityFeePerGas.length > 0)
-          trigger(`private-cache-block-events;workspace=${this.workspaceId}`, 'new', {
+          trigger(`private-cache-block-events`, 'new', {
             gasPrice: Number(this.baseFeePerGas) + Number(this.priorityFeePerGas[0]),
           });
       };

@@ -34,10 +34,11 @@
         <Browser-Sync-Explainer-Modal ref="browserSyncExplainerModal" v-if="currentWorkspaceStore.browserSyncEnabled" />
 
         <v-main>
-            <component :is="routerComponent"></component>
+            <router-view :key="$route.fullPath" />
         </v-main>
 
-        <component :is="isPrivateExplorer ? PrivateExplorerFooter : PublicExplorerFooter" v-if="canDisplaySides" />
+        <PrivateExplorerFooter v-if="canDisplaySides && isPrivateExplorer" />
+        <PublicExplorerFooter v-else-if="canDisplaySides" />
     </v-app>
 </template>
 
@@ -68,7 +69,6 @@ const userStore = useUserStore();
 const theme = useTheme();
 
 // Data refs
-const routerComponent = shallowRef(defineComponent({ template: '<v-container fluid></v-container>' }));
 const appBarComponent = shallowRef(defineComponent({ template: '<v-container fluid></v-container>' }));
 const prAuthToken = ref(null);
 const styles = ref({});
@@ -148,6 +148,8 @@ function updateTabInfo(logoUrl, name) {
 }
 
 function setupPublicExplorer(explorer) {
+    console.log("explorer obj", explorer);
+    
     const currentPath = window.location.pathname;
     if (currentPath == '/auth')
         return window.location.assign('/overview');
@@ -230,12 +232,13 @@ function setupPublicExplorer(explorer) {
 }
 
 function initWorkspace(workspace) {
+
+    console.log("explorer id",workspace.id);
     currentWorkspaceStore.updateCurrentWorkspace(workspace);
     userStore.updateUser({ onboarded: true, firebaseUserId: workspace && workspace.firebaseUserId });
     $pusher.init();
     isOverlayActive.value = false;
     appBarComponent.value = RpcConnector;
-    routerComponent.value = 'router-view';
 }
 
 function lightenColor(hex, percent) {
@@ -294,6 +297,8 @@ onMounted(() => {
     $server.searchExplorer(window.location.host)
         .then(({ data }) => {
             if (data.explorer) {
+                console.log("data.explorer: ",data);
+                
                 envStore.setMainDomain(data.explorer.mainDomain || window.location.host);
                 setupPublicExplorer(data.explorer);
             } else {
@@ -301,15 +306,36 @@ onMounted(() => {
                 // No explorer found; just render UI and let pages handle empty state
                 isOverlayActive.value = false;
                 appBarComponent.value = RpcConnector;
-                routerComponent.value = 'router-view';
             }
         })
         .catch(error => {
             console.log('error', error);
             envStore.setMainDomain(window.location.host);
-            isOverlayActive.value = false;
-            appBarComponent.value = RpcConnector;
-            routerComponent.value = 'router-view';
+            
+            // Initialize single-tenant workspace if no explorer found
+            if (envStore.singleTenantRpc) {
+                initWorkspace({
+                    firebaseUserId: null,
+                    public: envStore.singleTenantPublic,
+                    name: envStore.singleTenantName,
+                    networkId: envStore.singleTenantChainId,
+                    rpcServer: envStore.singleTenantRpc,
+                    storageEnabled: true,
+                    erc721LoadingEnabled: true,
+                    statusPageEnabled: false,
+                    id: 1, // Single tenant workspace ID
+                    defaultAccount: null,
+                    gasPrice: null,
+                    gasLimit: null,
+                    functions: [],
+                    packages: [],
+                    tracing: false,
+                    orbitConfig: null
+                });
+            } else {
+                isOverlayActive.value = false;
+                appBarComponent.value = RpcConnector;
+            }
         });
 });
 

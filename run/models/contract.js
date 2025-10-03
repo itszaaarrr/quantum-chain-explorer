@@ -594,7 +594,7 @@ module.exports = (sequelize, DataTypes) => {
                 afterBulkCreateFn();
         },
         afterDestroy(contract) {
-            trigger(`private-contracts;workspace=${contract.workspaceId}`, 'destroyed', null);
+            trigger(`private-contracts`, 'destroyed', null);
         },
 
         afterCreate(contract, options) {
@@ -610,13 +610,13 @@ module.exports = (sequelize, DataTypes) => {
             if (contract._changed.has('abi'))
                 await enqueue('processContract', `processContract-${contract.id}`, { contractId: contract.id });
 
-            trigger(`private-contracts;workspace=${contract.workspaceId}`, 'new', null);
-            trigger(`private-transactions;workspace=${contract.workspaceId};address=${contract.address}`, 'new', null);
+            trigger(`private-contracts`, 'new', null);
+            trigger(`private-transactions;address=${contract.address}`, 'new', null);
 
             if (contract.patterns.indexOf('erc20') > -1)
-                trigger(`private-tokens;workspace=${contract.workspaceId}`, 'new', null);
+                trigger(`private-tokens`, 'new', null);
             else if (contract.patterns.indexOf('erc721') > -1)
-                trigger(`private-nft;workspace=${contract.workspaceId}`, 'new', null);
+                trigger(`private-nft`, 'new', null);
         }
     },
     sequelize,

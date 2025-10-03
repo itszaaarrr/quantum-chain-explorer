@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/vue";
 import { defineStore } from 'pinia';
-import { createWalletClient, http, webSocket, defineChain, createPublicClient, custom } from 'viem';
+import { createWalletClient, http, webSocket, defineChain, createPublicClient, custom, fallback } from 'viem';
 import { useExplorerStore } from './explorer';
 import { useUserStore } from './user';
 import { useEnvStore } from './env';
@@ -139,15 +139,23 @@ export const useCurrentWorkspaceStore = defineStore('currentWorkspace', {
 
         chain(state) {
             const hasExplorer = useExplorerStore().id;
-            return hasExplorer ? useExplorerStore() : useEnvStore().chains[state.chainSlug || 'ethereum'];
+            if (hasExplorer) return useExplorerStore();
+            const env = useEnvStore();
+            const base = env.chains[state.chainSlug || 'ethereum'];
+            return { ...base, token: env.tokenSymbol || base.token };
         },
 
         viemTransportConfig() {
-            if (!this.rpcServer) return http('http://localhost:8545'); // Default fallback for tests
-
-            return this.rpcServer.startsWith('http') ?
-                http(this.rpcServer) :
-                webSocket(this.rpcServer)
+            // Prefer WS if provided; fall back to HTTP seamlessly
+            if (!this.rpcServer) return http('http://localhost:8545');
+            const usesWs = this.rpcServer.startsWith('ws');
+            const usesHttp = this.rpcServer.startsWith('http');
+            if (usesWs && usesHttp) {
+                return fallback([webSocket(this.rpcServer), http(this.rpcServer)]);
+            }
+            if (usesWs) return fallback([webSocket(this.rpcServer), http(this.rpcServer.replace(/^ws/, 'http'))]);
+            if (usesHttp) return fallback([http(this.rpcServer)]);
+            return http('http://localhost:8545');
         },
 
         viemChainConfig() {

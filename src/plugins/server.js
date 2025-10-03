@@ -1390,7 +1390,7 @@ export default {
                     ...options
                 };
                 const resource = `${envStore.apiRoot}/api/blocks`;
-                return axios.get(resource, { params, cache: { ttl: CACHE_TTL }});
+                return axios.get(resource, { params, cache: { ttl: 0 }});
             },
 
             getBlock(number, withTransactions = true) {
@@ -1688,7 +1688,9 @@ export default {
 
             async processContracts(rpcServer) {
                 try {
+                    console.log(rpcServer);
                     const contracts = (await this.getProcessableContracts()).data;
+                    console.log(contracts);
                     const provider = serverFunctions._getProvider(rpcServer);
                     for (let i = 0; i < contracts.length; i++) {
                         const contract = contracts[i];
@@ -1697,7 +1699,13 @@ export default {
                             const bytecode = await provider.getCode(contract.address);
                             if (bytecode.length > 0)
                                 properties = { ...properties, bytecode: bytecode };
-                            await this.setTokenProperties(contract.address, properties);
+                            
+                            // Convert BigInt values to strings before sending
+                            const sanitizedProperties = JSON.parse(JSON.stringify(properties, (key, value) => 
+                                typeof value === 'bigint' ? value.toString() : value
+                            ));
+                            
+                            await this.setTokenProperties(contract.address, sanitizedProperties);
                         } catch(error) {
                             console.log(`Error processing contract ${contract.address}`);
                             console.log(error);

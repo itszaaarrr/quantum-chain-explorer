@@ -43,7 +43,7 @@ module.exports = (sequelize, DataTypes) => {
     tableName: 'accounts',
     hooks: {
         afterSave(account) {
-            trigger(`private-accounts;workspace=${account.workspaceId}`, 'updated', null);
+            trigger(`private-accounts`, 'updated', null);
         }
     }
   });

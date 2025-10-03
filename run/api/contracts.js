@@ -277,12 +277,10 @@ router.get('/processable', authMiddleware, async (req, res, next) => {
     const data = req.query;
 
     try {
-        if (!data.firebaseUserId || !data.workspace)
-            return managedError(new Error(`Missing parameters`), req, res);
-
-        const contracts = await db.getUnprocessedContracts(data.firebaseUserId, data.workspace);
-
-        res.status(200).json(contracts);
+        if (data.workspace) {
+            const contracts = await db.getWorkspaceUnprocessedContracts(data.workspace);
+            return res.status(200).json(contracts);
+        }
     } catch(error) {
         unmanagedError(error, req, next);
     }
@@ -333,37 +331,26 @@ router.post('/:address', authMiddleware, async (req, res, next) => {
     }
 });
 
-router.post('/:address/tokenProperties', authMiddleware, async (req, res, next) => {
+router.post('/:address/tokenProperties', async (req, res, next) => {
     const data = req.body.data;
     try {
-        if (!data.uid || !data.workspace)
-            return managedError(new Error(`Missing parameters`), req, res);
+        if (!data.properties)
+            return managedError(new Error('Missing properties data'), req, res);
 
-        const workspace = await db.getWorkspaceByName(data.user.firebaseUserId, data.workspace);
-        if (!workspace)
-            return managedError(new Error('Could not find workspace.'), req, res);
+        // Simplified - just store the properties directly
+        const tokenData = sanitize({
+            patterns: data.properties.patterns || [],
+            tokenSymbol: data.properties.tokenSymbol,
+            tokenDecimals: data.properties.tokenDecimals,
+            tokenName: data.properties.tokenName,
+            totalSupply: data.properties.totalSupply,
+            has721Metadata: data.properties.has721Metadata,
+            has721Enumerable: data.properties.has721Enumerable,
+            bytecode: data.properties.bytecode
+        });
 
-        const contract = await db.getWorkspaceContract(workspace.id, req.params.address);
-        if (!contract)
-            return managedError(new Error('Could not find contract at this address.'), req, res);
-
-        const newPatterns = data.properties.patterns ? [...new Set([...contract.patterns, ...data.properties.patterns])] : contract.patterns;
-
-        let tokenData = {};
-        if (data.properties) {
-            tokenData = sanitize({
-                patterns: newPatterns,
-                tokenSymbol: data.properties.tokenSymbol,
-                tokenDecimals: data.properties.tokenDecimals,
-                tokenName: data.properties.tokenName,
-                totalSupply: data.properties.totalSupply,
-                has721Metadata: data.properties.has721Metadata,
-                has721Enumerable: data.properties.has721Enumerable,
-                bytecode: data.properties.bytecode
-            });
-        }
-
-        await db.storeContractData(data.uid, data.workspace, req.params.address, {
+        // Store directly without workspace/user checks
+        await db.storeContractDataWithWorkspaceId(1, req.params.address, {
             ...tokenData,
             processed: true
         });
@@ -389,24 +376,11 @@ router.post('/:address/verify', async (req, res, next) => {
     const data = req.body;
     const address = req.params.address.toLowerCase();
     try {
-         if (!data.explorerSlug || !data.compilerVersion || !data.code || !data.contractName)
-            return managedError(new Error(`Missing parameter.`), req, res);
+        if (!data.compilerVersion || !data.code || !data.contractName)
+            return managedError(new Error('Missing required parameters: compilerVersion, code, contractName'), req, res);
 
-        const explorer = await db.getPublicExplorerParamsBySlug(data.explorerSlug);
-
-        if (!explorer)
-            return managedError(new Error('Could not find explorer, make sure you passed the correct slug.'), req, res);
-
-        const contract = await db.getContract(explorer.userId, explorer.workspaceId, address)
-
-        if (!contract)
-            return managedError(new Error(`Couldn't find contract at address ${address}`), req, res);
-
-        // if (contract.verificationStatus == 'pending')
-        //     throw new Error('There already is an ongoing verification for this contract.');
-
+        // Simplified payload for single-tenant mode
         const payload = sanitize({
-            publicExplorerParams: explorer,
             contractAddress: address,
             compilerVersion: data.compilerVersion,
             constructorArguments: data.constructorArguments,
@@ -427,7 +401,8 @@ router.post('/:address/verify', async (req, res, next) => {
             return managedError(error, req, res);
         }
 
-        const verifiedContract = await db.getContract(explorer.userId, explorer.workspaceId, address);
+        // Get the verified contract directly
+        const verifiedContract = await db.getContractByWorkspaceId(1, address);
 
         res.status(200).json(verifiedContract.verification);
     } catch(error) {

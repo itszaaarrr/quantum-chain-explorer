@@ -12,12 +12,20 @@ async function bootstrapSingleTenant() {
 	if (!ws) {
 		ws = await Workspace.create({ name, rpcServer: rpc, public: singleTenantPublic() });
 		logger.info(`Created workspace '${name}' with rpc ${rpc}`);
+	} else if (ws.rpcServer !== rpc) {
+		ws.rpcServer = rpc;
+		await ws.save();
+		logger.info(`Updated workspace '${name}' rpc to ${rpc}`);
 	}
 	let exp = await Explorer.findOne({ where: { workspaceId: ws.id } });
 	if (!exp) {
 		const slug = name.toLowerCase().replace(/[^a-z0-9-]/g, '-');
 		exp = await Explorer.create({ userId: ws.userId, workspaceId: ws.id, name, slug, domain: singleTenantDomain(), shouldSync: true, isPublic: !!ws.public, rpcServer: ws.rpcServer, chainId: singleTenantChainId(), themes: { "default": {}} });
 		logger.info(`Created explorer for workspace '${name}'`);
+	} else if (exp.rpcServer !== ws.rpcServer) {
+		exp.rpcServer = ws.rpcServer;
+		await exp.save();
+		logger.info(`Updated explorer '${exp.name}' rpc to ${ws.rpcServer}`);
 	}
 }
 

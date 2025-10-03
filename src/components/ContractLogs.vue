@@ -32,7 +32,7 @@
             </div>
         </template>
         <template v-slot:item.log="{ item }">
-            <Transaction-Event :log="item" :self="true" :short="true" />
+            <TransactionEvent :log="item" :self="true" :short="true" />
         </template>
         <template v-slot:item.timestamp="{ item }">
             <div class="my-2 text-left">
@@ -41,7 +41,7 @@
             </div>
         </template>
         <template v-slot:item.transactionHash="{ item }">
-            <Hash-Link :type="'transaction'" :hash="item.receipt.transactionHash" />
+            <HashLink :type="'transaction'" :hash="item.receipt.transactionHash" />
         </template>
         <template v-slot:item.blockNumber="{ item }">
             <router-link class="text-decoration-none" :to="'/block/' + item.receipt.blockNumber">{{ item.receipt.blockNumber }}</router-link>
@@ -115,6 +115,9 @@ watch(() => props.address, () => {
 });
 
 onMounted(() => {
+    // Initial load
+    getContractLogs(currentOptions.value);
+
     pusherChannelHandler.value = $pusher.onNewContractLog(
         () => getContractLogs(currentOptions.value),
         props.address
@@ -122,8 +125,8 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-    if (pusherChannelHandler.value) {
-        pusherChannelHandler.value();
+    if (pusherChannelHandler.value && pusherChannelHandler.value.unbind) {
+        pusherChannelHandler.value.unbind();
     }
 });
 </script>
