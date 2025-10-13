@@ -208,11 +208,54 @@ module.exports = (sequelize, DataTypes) => {
                 return 'Receipt already exists';
 
             const processedLogs = [];
+            
             for (let i = 0; i < receipt.logs.length; i++) {
                 const log = processRawRpcObject(
                     receipt.logs[i],
                     Object.keys(sequelize.models.TransactionLog.rawAttributes)
                 );
+
+                // Attempt to decode with known ABIs (verified contracts)
+                let decodedEventName = null;
+                let decodedEventSignature = null;
+                let decodedEventArgs = null;
+                try {
+                    const contract = await sequelize.models.Contract.findOne({ where: { workspaceId: this.workspaceId, address: log.address?.toLowerCase() } });
+                    if (contract && contract.abi && Array.isArray(contract.abi) && contract.abi.length > 0) {
+                        const { decodeLog } = require('../lib/abi');
+                        const decoded = decodeLog({ ...log, address: log.address?.toLowerCase() }, contract.abi);
+                        if (decoded) {
+                            console.log("decoding receipts succeeded", decoded);
+                            decodedEventName = decoded.name || null;
+                            decodedEventSignature = decoded.signature || null;
+                            // Convert BigNumber-like values to strings
+                            const argsObj = {};
+                            const normalizeArg = (val) => {
+                                try {
+                                    if (typeof val === 'bigint') return val.toString();
+                                    if (Array.isArray(val)) return val.map((v) => normalizeArg(v));
+                                    if (val && typeof val === 'object') {
+                                        if ('toString' in val && typeof val.toString === 'function' && val.toString !== Object.prototype.toString)
+                                            return val.toString();
+                                    }
+                                } catch(_) {}
+                                return val;
+                            };
+                            if (decoded.args && typeof decoded.args === 'object') {
+                                for (const [k, v] of Object.entries(decoded.args)) {
+                                    try {
+                                        argsObj[k] = normalizeArg(v);
+                                    } catch(_) {
+                                        argsObj[k] = v;
+                                    }
+                                }
+                            }
+                            decodedEventArgs = argsObj;
+                        }
+                    }
+                } catch(err) {
+                    console.log("decoding receipts failed", err);
+                }
 
                 processedLogs.push(sanitize({
                     transactionReceiptId: storedReceipt.id,
@@ -225,6 +268,9 @@ module.exports = (sequelize, DataTypes) => {
                     topics: log.topics,
                     transactionHash: log.transactionHash,
                     transactionIndex: log.transactionIndex,
+                    decodedEventName,
+                    decodedEventSignature,
+                    decodedEventArgs,
                     raw: log.raw
                 }));
             }
@@ -737,6 +783,45 @@ module.exports = (sequelize, DataTypes) => {
 
     async afterCreate(options) {
         const afterCommitFn = async () => {
+            try {
+                // If method details missing, try to populate from contract ABI
+                if (!this.methodName && this.data && this.data.length > 10) {
+                    const contract = await this.getContract();
+                    console.log("tx contract found:", contract ? "yes" : "no", contract?.abi ? "with ABI" : "no ABI");
+                    if (contract && contract.abi && Array.isArray(contract.abi) && contract.abi.length > 0) {
+                        const { getTransactionMethodDetails, getDecodedInputData } = require('../lib/abi');
+                        const details = getTransactionMethodDetails({ data: this.data }, contract.abi);
+                        console.log("tx method decoding details", details);
+                        if (details && (details.name || details.signature)) {
+                            await this.updateMethodDetails(details);
+                        }
+                        
+                        // Also populate decoded input data if missing
+                        if (!this.decodedInputData) {
+                            const decodedInputData = getDecodedInputData({ data: this.data }, contract.abi);
+                            if (decodedInputData) {
+                                console.log("tx decoded data", decodedInputData);
+                                try {
+                                    await this.update({ decodedInputData });
+                                } catch(updateErr) {
+                                    console.log("Failed to update decodedInputData:", updateErr.message);
+                                    // Try to sanitize the data and update again
+                                    const sanitizedData = JSON.parse(JSON.stringify(decodedInputData, (key, value) => {
+                                        if (typeof value === 'bigint') return value.toString();
+                                        return value;
+                                    }));
+                                    await this.update({ decodedInputData: sanitizedData });
+                                }
+                            }
+                        }
+                    } else {
+                        console.log("No contract ABI found for tx", this.hash, "to", this.to);
+                    }
+                }
+            } catch(err) {
+                console.log("tx method decoding failed", err);
+                
+            }
             return this.triggerEvents();
         };
 
@@ -870,6 +955,7 @@ module.exports = (sequelize, DataTypes) => {
             return this.getDataValue('accessList') || this.getDataValue('raw.accessList');
         }
     },
+    decodedInputData: DataTypes.JSON,
     yParity: {
         type: DataTypes.BOOLEAN,
         get() {

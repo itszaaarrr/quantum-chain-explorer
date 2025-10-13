@@ -2,10 +2,10 @@
   <v-tooltip location="top" :open-delay="150" color="grey-darken-1" content-class="tooltip">
     <template v-slot:activator="{ props }">
       <v-chip color="primary" label v-bind="props" size="small" variant="tonal">
-        <span class="methodName">{{ getMethodName(transaction) }}</span>
+        <span class="methodName">{{ getDisplayName(transaction) }}</span>
       </v-chip>
     </template>
-    <span :style="{ whiteSpace: transaction.methodDetails?.name ? 'pre' : 'inherit' }">{{ getMethodLabel(transaction.methodDetails) || transaction.data }}</span>
+    <span :style="{ whiteSpace: getTooltipLabel(transaction)?.includes('(') ? 'pre' : 'inherit' }">{{ getTooltipLabel(transaction) }}</span>
   </v-tooltip>
 </template>
 
@@ -17,15 +17,22 @@ const props = defineProps({
   }
 });
 
-const getMethodName = (transaction) => {
-  if (!transaction.methodDetails) return getSighash(transaction);
-  return transaction.methodDetails.name ? transaction.methodDetails.name : getSighash(transaction);
-};
+const getDisplayName = (transaction) => {
+  // Prefer backend-decoded name
+  if (transaction.decodedInputData?.methodSignature) {
+    const sig = transaction.decodedInputData.methodSignature;
+    return sig.split('(')[0];
+  }
+  if (transaction.methodDetails?.name) return transaction.methodDetails.name;
+  return getSighash(transaction);
+}
 
-const getMethodLabel = (methodDetails) => {
-  if (!methodDetails) return null;
-  return methodDetails.label ? methodDetails.label : null;
-};
+const getTooltipLabel = (transaction) => {
+  // Prefer fully built signature from backend
+  if (transaction.decodedInputData?.methodSignature) return transaction.decodedInputData.methodSignature;
+  if (transaction.methodDetails?.label) return transaction.methodDetails.label;
+  return transaction.data;
+}
 
 const getSighash = (transaction) => {
   return transaction.data && transaction.data != '0x' ? transaction.data.slice(0, 10) : null;

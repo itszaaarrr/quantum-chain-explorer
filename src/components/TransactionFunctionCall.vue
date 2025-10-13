@@ -1,11 +1,34 @@
 <template>
-    <template v-if="parsedTransactionData">
-        {{ `${parsedTransactionData.functionFragment.name}(\n` }}
-        <div class="ml-4" style="white-space: pre;" v-for="(input, index) in parsedTransactionData.functionFragment.inputs" :key="index">
+    <!-- Use backend-decoded data if available -->
+    <template v-if="decodedInputData && decodedInputData.methodSignature">
+        <div class="decoded-function-call">
+            <div class="function-signature mb-3">
+                <v-chip color="primary" variant="outlined" class="font-weight-medium">
+                    {{ decodedInputData.methodSignature }}
+                </v-chip>
+            </div>
+            <div class="function-args" v-if="decodedInputData.args && Array.isArray(decodedInputData.args)">
+                <div v-for="(arg, index) in decodedInputData.args" :key="index" class="arg-item mb-2">
+                    <div class="arg-header d-flex align-center mb-1">
+                        <span class="arg-name font-weight-medium">{{ arg?.name || `arg${index}` }}</span>
+                        <v-chip size="x-small" color="grey" variant="outlined" class="ml-2">{{ arg?.type || 'unknown' }}</v-chip>
+                    </div>
+                    <div class="arg-value">
+                        <Formatted-Sol-Var :input="{ type: arg?.type || 'unknown', name: arg?.name || `arg${index}` }" :value="arg?.data" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+    <!-- Fallback to client-side parsing -->
+    <template v-else-if="parsedTransactionData">
+        {{ `${parsedTransactionData.fragment.name}(\n` }}
+        <div class="ml-4" style="white-space: pre;" v-for="(input, index) in parsedTransactionData.fragment.inputs" :key="index">
             <Formatted-Sol-Var :input="input" :value="parsedTransactionData.args[index]" />
         </div>
         )
     </template>
+    <!-- Raw data display -->
     <template v-else>
         <div style="float: right;">
             <a href="#" :class="{ 'no-decoration': !displayUtf8Data }" @click.prevent="switchDataFormatting('hex')">Hex</a> | <a href="#" :class="{ 'no-decoration': displayUtf8Data }" @click.prevent="switchDataFormatting('utf8')">UTF-8</a>
@@ -41,7 +64,8 @@ const props = defineProps({
     data: String,
     value: [String, Number],
     abi: Array,
-    to: String
+    to: String,
+    decodedInputData: Object
 });
 
 // Reactive state
@@ -116,6 +140,32 @@ onMounted(() => {
 }
 
 :deep(b) {
+    color: rgb(var(--v-theme-on-surface));
+}
+
+.decoded-function-call .function-signature {
+    border-bottom: 1px solid rgba(var(--v-theme-outline), 0.2);
+    padding-bottom: 8px;
+}
+
+.decoded-function-call .arg-item {
+    padding: 8px;
+    background-color: rgba(var(--v-theme-surface-variant), 0.3);
+    border-radius: 4px;
+    border-left: 3px solid rgb(var(--v-theme-primary));
+}
+
+.decoded-function-call .arg-header {
+    font-size: 0.875rem;
+}
+
+.decoded-function-call .arg-name {
+    color: rgb(var(--v-theme-primary));
+}
+
+.decoded-function-call .arg-value {
+    font-family: 'Roboto Mono', monospace;
+    font-size: 0.8rem;
     color: rgb(var(--v-theme-on-surface));
 }
 </style>

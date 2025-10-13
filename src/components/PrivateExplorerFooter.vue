@@ -45,12 +45,6 @@
 
             <v-divider class="my-6"></v-divider>
 
-            <!-- Copyright and Donation Row -->
-            <div class="d-flex justify-space-between align-center">
-                <div class="text-caption">
-                    Powered by <a :href="`https://tryethernal.com?ref=${host}`" target="_blank">Ethernal</a> | v{{ envStore.version }} | Made with 🍷 in France
-                </div>
-            </div>
         </v-container>
     </v-footer>
 </template>

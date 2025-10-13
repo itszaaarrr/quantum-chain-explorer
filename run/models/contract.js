@@ -443,7 +443,7 @@ module.exports = (sequelize, DataTypes) => {
                     attributes: ['id', 'name', 'abi', 'address', 'tokenName', 'tokenSymbol', 'tokenDecimals', 'patterns']
                 },
             ],
-            attributes: ['id', 'workspaceId', 'address', 'data', 'topics', 'logIndex'],
+            attributes: ['id', 'workspaceId', 'address', 'data', 'topics', 'logIndex', 'decodedEventName', 'decodedEventSignature', 'decodedEventArgs'],
             where: where,
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,

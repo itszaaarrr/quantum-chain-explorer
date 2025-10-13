@@ -116,6 +116,9 @@ module.exports = (sequelize, DataTypes) => {
     topics: DataTypes.ARRAY(DataTypes.STRING),
     transactionHash: DataTypes.STRING,
     transactionIndex: DataTypes.INTEGER,
+    decodedEventName: DataTypes.STRING,
+    decodedEventSignature: DataTypes.STRING,
+    decodedEventArgs: DataTypes.JSON,
     raw: DataTypes.JSON
   }, {
     sequelize,
