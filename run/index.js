@@ -1,5 +1,7 @@
 const logger = require('./lib/logger');
-require('dotenv').config();
+// Ensure we load env vars from this directory explicitly so run/.env is used
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const app = require('./app');
 const { Workspace, Explorer } = require('./models');
 const { singleTenantName, singleTenantRpc, singleTenantPublic, singleTenantDomain, singleTenantChainId } = require('./lib/env');

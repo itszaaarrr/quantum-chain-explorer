@@ -221,8 +221,12 @@ module.exports = (sequelize, DataTypes) => {
                 );
         }
 
-        if (!transaction.workspace.public)
+        if (!transaction.workspace.public) {
             trigger(`private-processableTransactions`, 'new', transaction.toJSON());
+        } else {
+            // Publish to public channel for public workspaces
+            trigger(`public-processableTransactions`, 'new', transaction.toJSON());
+        }
     }
   }
   TokenTransfer.init({

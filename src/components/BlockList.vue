@@ -160,11 +160,33 @@ onMounted(() => {
 
     // Set up Pusher channel handler
     if ($pusher) {
-        pusherChannelHandler = $pusher.onNewBlock(() => {
-            console.log('onNewBlock fired');
-            getBlocks(currentOptions);
+        console.log('[BlockList] Setting up WebSocket subscription for new blocks');
+        pusherChannelHandler = $pusher.onNewBlock((data) => {
+            console.log('[BlockList] onNewBlock fired with data:', data);
+            // Always jump to first page and refetch immediately to show the latest block
+            const opts = {
+                page: 1,
+                itemsPerPage: currentOptions.itemsPerPage,
+                sortBy: currentOptions.sortBy
+            };
+            getBlocks(opts);
+            // Fetch again shortly after to avoid race with DB commit/replication delays
+            setTimeout(() => getBlocks(opts), 400);
         });
+    } else {
+        console.log('[BlockList] $pusher not available');
     }
+
+    // Also listen for global events from RpcConnector
+    const handleGlobalNewBlock = () => {
+        console.log('[BlockList] Global new block event received - refreshing blocks');
+        getBlocks(currentOptions);
+    };
+
+    window.addEventListener('ethernal:newBlock', handleGlobalNewBlock);
+    
+    // Store the event listener for cleanup
+    window._blockListGlobalListener = handleGlobalNewBlock;
 });
 
 // Clean up on unmount
@@ -172,6 +194,12 @@ onBeforeUnmount(() => {
     if (pusherChannelHandler) {
         pusherChannelHandler.unbind();
         pusherChannelHandler = null;
+    }
+    
+    // Clean up global event listener
+    if (window._blockListGlobalListener) {
+        window.removeEventListener('ethernal:newBlock', window._blockListGlobalListener);
+        window._blockListGlobalListener = null;
     }
 });
 </script>

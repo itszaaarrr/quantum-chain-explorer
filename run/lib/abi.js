@@ -125,10 +125,8 @@ const getTokenTransfer = (transactionLog) => {
 const getTransactionMethodDetails = (transaction, abi) => {
     try {
         const contractAbi = abi ? abi : findAbiForFunction(transaction.data.slice(0, 10))
-        console.log("contract's abi :", contractAbi);
 
         if (!contractAbi) {
-            console.log("No contract ABI found for method", transaction.data.slice(0, 10));
             return transaction.data.length > 10 ? {
                 sighash: transaction.data.slice(0, 10)
             } : {};

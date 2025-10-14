@@ -1,9 +1,11 @@
 const { getSentryDsn, getServeFrontend } = require('./lib/env');
 require('./instrument');
 const express = require('express');
+// Ensure env loaded when app.js required directly (tests or other entrypoints)
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '.env') });
 const app = express();
 
-const path = require('path');
 
 const cors = require('cors');
 

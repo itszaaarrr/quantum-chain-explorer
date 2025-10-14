@@ -595,6 +595,10 @@ module.exports = (sequelize, DataTypes) => {
         },
         afterDestroy(contract) {
             trigger(`private-contracts`, 'destroyed', null);
+            // Also publish to public channel for public workspaces
+            if (contract.workspace && contract.workspace.public) {
+                trigger(`public-contracts`, 'destroyed', null);
+            }
         },
 
         afterCreate(contract, options) {
@@ -617,6 +621,18 @@ module.exports = (sequelize, DataTypes) => {
                 trigger(`private-tokens`, 'new', null);
             else if (contract.patterns.indexOf('erc721') > -1)
                 trigger(`private-nft`, 'new', null);
+
+            // Also publish to public channels for public workspaces
+            const workspace = await contract.getWorkspace();
+            if (workspace && workspace.public) {
+                trigger(`public-contracts`, 'new', null);
+                trigger(`public-transactions;address=${contract.address}`, 'new', null);
+
+                if (contract.patterns.indexOf('erc20') > -1)
+                    trigger(`public-tokens`, 'new', null);
+                else if (contract.patterns.indexOf('erc721') > -1)
+                    trigger(`public-nft`, 'new', null);
+            }
         }
     },
     sequelize,

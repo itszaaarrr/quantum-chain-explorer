@@ -59,6 +59,11 @@ module.exports = (sequelize, DataTypes) => {
             if (this.status == 0) {
                 await enqueue('processTransactionError', `processTransactionError-${this.workspaceId}-${this.transactionHash}`, { transactionId: this.transactionId }, 1);
                 trigger(`private-failedTransactions`, 'new', this.toJSON());
+                
+                // Also publish to public channel for public workspaces
+                if (transaction.workspace.public) {
+                    trigger(`public-failedTransactions`, 'new', this.toJSON());
+                }
             }
 
             return transaction.triggerEvents();

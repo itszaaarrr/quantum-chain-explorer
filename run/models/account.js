@@ -42,8 +42,14 @@ module.exports = (sequelize, DataTypes) => {
     modelName: 'Account',
     tableName: 'accounts',
     hooks: {
-        afterSave(account) {
+        async afterSave(account) {
             trigger(`private-accounts`, 'updated', null);
+            
+            // Also publish to public channel for public workspaces
+            const workspace = await account.getWorkspace();
+            if (workspace && workspace.public) {
+                trigger(`public-accounts`, 'updated', null);
+            }
         }
     }
   });

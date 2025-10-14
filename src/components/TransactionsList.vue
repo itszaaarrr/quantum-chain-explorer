@@ -198,7 +198,9 @@ onMounted(() => {
             { title: 'Fee', key: 'fee', sortable: false }
         ];
 
+    console.log('[TransactionsList] Setting up WebSocket subscription for new transactions');
     pusherUnsubscribe.value = $pusher.onNewTransaction(transaction => {
+        console.log('[TransactionsList] onNewTransaction fired with data:', transaction);
         if (lastUpdatedAt.value && Date.now() - lastUpdatedAt.value < DEBOUNCING_DELAY)
             return;
 
@@ -216,6 +218,34 @@ onMounted(() => {
             getTransactions(currentOptions.value);
         }
     }, props.address);
+
+    // Also listen for global events from RpcConnector
+    const handleGlobalNewTransaction = (event) => {
+        console.log('[TransactionsList] Global new transaction event received - refreshing transactions');
+        const transaction = event.detail;
+        
+        if (lastUpdatedAt.value && Date.now() - lastUpdatedAt.value < DEBOUNCING_DELAY)
+            return;
+
+        if (props.blockNumber) {
+            if (transaction.blockNumber == props.blockNumber) {
+                getTransactions(currentOptions.value);
+            }
+        }
+        else if (props.address) {
+            if (transaction.from == props.address || transaction.to == props.address) {
+                getTransactions(currentOptions.value);
+            }
+        }
+        else {
+            getTransactions(currentOptions.value);
+        }
+    };
+
+    window.addEventListener('ethernal:newTransaction', handleGlobalNewTransaction);
+    
+    // Store the event listener for cleanup
+    window._transactionsListGlobalListener = handleGlobalNewTransaction;
 });
 
 onUnmounted(() => {
@@ -226,6 +256,12 @@ onUnmounted(() => {
             pusherUnsubscribe.value();
         }
         pusherUnsubscribe.value = null;
+    }
+    
+    // Clean up global event listener
+    if (window._transactionsListGlobalListener) {
+        window.removeEventListener('ethernal:newTransaction', window._transactionsListGlobalListener);
+        window._transactionsListGlobalListener = null;
     }
 });
 

@@ -25,8 +25,7 @@ const Explorer = models.Explorer;
 const Contract = models.Contract;
 const ContractVerification = models.ContractVerification;
 const Block = models.Block;
-const StripeSubscription = models.StripeSubscription;
-const StripePlan = models.StripePlan;
+// Stripe disabled in self-hosted
 const ExplorerDomain = models.ExplorerDomain;
 const RpcHealthCheck = models.RpcHealthCheck;
 const StripeQuotaExtension = models.StripeQuotaExtension;
@@ -983,26 +982,9 @@ const getLatestGasStats = async (workspaceId, intervalInMinutes = 1) => {
     return workspace.getLatestGasStats(intervalInMinutes);
 };
 
-const createUserStripeSubscription = (userId, stripeSubscription, stripePlan) => {
-    if (!userId || !stripeSubscription || !stripePlan)
-        throw new Error('Missing parameter');
+// removed: createUserStripeSubscription
 
-    return StripeSubscription.create({
-        userId,
-        stripeId: stripeSubscription.id,
-        stripePlanId: stripePlan.id,
-        status: stripeSubscription.status
-    });
-}
-
-const getUserStripeSubscription = (userId) => {
-    if (!userId)
-        throw new Error('Missing parameter');
-
-    return StripeSubscription.findOne({
-        where: { userId }
-    });
-};
+// removed: getUserStripeSubscription
 
 const getV2DexPairCount = async (userId, v2DexId) => {
     if (!userId || !v2DexId)
@@ -1406,57 +1388,15 @@ const createFaucet = async (firebaseUserId, explorerId, amount, interval) => {
     return explorer.safeCreateFaucet(amount, interval);
 };
 
-const getStripeSubscription = async (explorerId) => {
-    if (!explorerId)
-        throw new Error('Missing parameter');
+// removed: getStripeSubscription
 
-    return StripeSubscription.findOne({
-        where: { explorerId },
-        include: 'stripePlan'
-    });
-};
+// removed: getQuotaExtensionPlan
 
-const getQuotaExtensionPlan = () => {
-    return StripePlan.findOne({
-        where: {
-            'capabilities.quotaExtension': true
-        },
-        attributes: ['capabilities', 'slug']
-    })
-};
+// removed: destroyStripeQuotaExtension
 
-const destroyStripeQuotaExtension = async (stripeSubscriptionId) => {
-    if (!stripeSubscriptionId)
-        throw new Error('Missing parameter');
+// removed: updateStripeQuotaExtension
 
-    const stripeSubscription = await StripeSubscription.findByPk(stripeSubscriptionId);
-    if (!stripeSubscription)
-        throw new Error('Could not find Stripe subscription');
-
-    return stripeSubscription.safeDestroyStripeQuotaExtension();
-};
-
-const updateStripeQuotaExtension = async (stripeSubscriptionId, quota) => {
-    if (!stripeSubscriptionId || !quota)
-        throw new Error('Missing parameter');
-
-    const stripeSubscription = await StripeSubscription.findByPk(stripeSubscriptionId);
-    if (!stripeSubscription)
-        throw new Error('Could not find Stripe subscription');
-
-    return stripeSubscription.safeUpdateStripeQuotaExtension(quota);
-};
-
-const createStripeQuotaExtension = async (stripeSubscriptionId, stripeId, stripePlanId, quota) => {
-    if (!stripeSubscriptionId || !stripeId || !stripePlanId || !quota)
-        throw new Error('Missing parameter');
-
-    const stripeSubscription = await StripeSubscription.findByPk(stripeSubscriptionId);
-    if (!stripeSubscription)
-        throw new Error('Could not find Stripe subscription');
-
-    return stripeSubscription.safeCreateStripeQuotaExtension(stripeId, stripePlanId, quota);
-};
+// removed: createStripeQuotaExtension
 
 const getTransactionLogs = async (workspaceId, hash, page, itemsPerPage) => {
     if (!workspaceId || !hash)
@@ -1497,16 +1437,13 @@ const updateQuicknodeSubscription = async (qnId, qnEndpointId, stripePlanId) => 
             '$admin.qnId$': qnId,
             '$workspace.qnEndpointId$': qnEndpointId
         },
-        include: ['admin', 'workspace', 'stripeSubscription']
+        include: ['admin', 'workspace']
     });
 
     if (!explorer)
         throw new Error('Cannot find explorer');
 
-    if (!explorer.stripeSubscription)
-        throw new Error('Cannot find subscription');
-
-    return explorer.stripeSubscription.update({ stripePlanId });
+    // removed: stripeSubscription update
 };
 
 const findQuicknodeExplorer = async (qnId, qnEndpointId) => {
@@ -3469,11 +3406,6 @@ module.exports = {
     createQuicknodeWorkspace: createQuicknodeWorkspace,
     markWorkspaceForDeletion: markWorkspaceForDeletion,
     getTransactionLogs: getTransactionLogs,
-    createStripeQuotaExtension: createStripeQuotaExtension,
-    updateStripeQuotaExtension: updateStripeQuotaExtension,
-    destroyStripeQuotaExtension: destroyStripeQuotaExtension,
-    getQuotaExtensionPlan: getQuotaExtensionPlan,
-    getStripeSubscription: getStripeSubscription,
     createFaucet: createFaucet,
     updateFaucet: updateFaucet,
     getFaucet: getFaucet,
@@ -3498,8 +3430,6 @@ module.exports = {
     activateV2Dex: activateV2Dex,
     deleteV2Dex: deleteV2Dex,
     getV2DexPairCount: getV2DexPairCount,
-    getUserStripeSubscription: getUserStripeSubscription,
-    createUserStripeSubscription: createUserStripeSubscription,
     getLatestGasStats: getLatestGasStats,
     getGasPriceHistory: getGasPriceHistory,
     getGasLimitHistory: getGasLimitHistory,

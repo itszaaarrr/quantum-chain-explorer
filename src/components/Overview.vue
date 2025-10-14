@@ -41,6 +41,7 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue';
 import { useExplorerStore } from '../stores/explorer';
 
 import TransactionsList from './TransactionsList.vue';
@@ -51,6 +52,11 @@ import OverviewStats from './OverviewStats.vue';
 
 // Stores
 const explorerStore = useExplorerStore();
+
+onMounted(() => {
+    console.log('[Overview] Component mounted');
+    console.log('[Overview] Current route:', window.location.pathname);
+});
 </script>
 
 <style scoped>

@@ -19,7 +19,11 @@ module.exports = {
     pusher,
     trigger: (channel, event, data) => {
         if (isPusherEnabled()) {
+            console.log("pusher event triggered", channel, event, data);
             pusher.trigger(channel, event, data)
+                .then(() => {
+                    logger.info('pusher event accepted by soketi', { location: 'lib.pusher', channel, event });
+                })
                 .catch(error => {
                     logger.error(error.message, { location: 'lib.pusher', error, channel, event, data });
                 });

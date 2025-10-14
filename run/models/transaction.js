@@ -538,8 +538,15 @@ module.exports = (sequelize, DataTypes) => {
                     transaction
                 });
 
-                for (let i = 0; i < storedTokenTransfers.length; i++)
+                for (let i = 0; i < storedTokenTransfers.length; i++) {
                     trigger(`private-contractLog;contract=${tokenTransfers[i].address}`, 'new', null);
+                    
+                    // Also publish to public channel for public workspaces
+                    const workspace = await this.getWorkspace();
+                    if (workspace && workspace.public) {
+                        trigger(`public-contractLog;contract=${tokenTransfers[i].address}`, 'new', null);
+                    }
+                }
 
                 for (let i = 0; i < storedTokenTransfers.length; i++) {
                     const tokenTransfer = storedTokenTransfers[i];
@@ -695,6 +702,15 @@ module.exports = (sequelize, DataTypes) => {
         trigger(`private-transactions`, 'new', data);
         if (this.to)
             trigger(`private-transactions;address=${this.to}`, 'new', data);
+        
+        // Also publish to public channels for public workspaces
+        const workspace = await this.getWorkspace();
+        if (workspace && workspace.public) {
+            trigger(`public-transactions`, 'new', data);
+            if (this.to)
+                trigger(`public-transactions;address=${this.to}`, 'new', data);
+            trigger(`public-transactions;address=${this.from}`, 'new', data);
+        }
         
         return trigger(`private-transactions;address=${this.from}`, 'new', data);
     };

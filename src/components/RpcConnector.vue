@@ -90,7 +90,11 @@ const gasPrice = ref(null);
 
 // Computed properties
 const isUserAdmin = computed(() => envStore.isAdmin);
-const isNotOverviewPage = computed(() => route.path !== '/' && route.path !== '/overview');
+const isNotOverviewPage = computed(() => {
+    const isOverview = route.path === '/' || route.path === '/overview';
+    console.log('[RpcConnector] Route path:', route.path, 'isOverview:', isOverview);
+    return !isOverview;
+});
 
 
 const processContracts = async () => {
@@ -135,6 +139,12 @@ const getAccounts = async () => {
 
 // Lifecycle hooks and initialization
 onMounted(async () => {
+    console.log('[RpcConnector] Component mounted - setting up WebSocket subscriptions');
+    console.log('[RpcConnector] Current route path:', route.path);
+    console.log('[RpcConnector] isNotOverviewPage:', isNotOverviewPage.value);
+    console.log('[RpcConnector] Current workspace public status:', currentWorkspaceStore.public);
+    console.log('[RpcConnector] Pusher available:', !!$pusher);
+    
     page.value = route.path;
     try {
         const { data: { items } } = await $server.getBlocks({ page: 1, itemsPerPage: 1 }, false);
@@ -165,12 +175,41 @@ onMounted(async () => {
         if (currentWorkspaceStore.browserSyncEnabled === true) {
             currentWorkspaceStore.startBrowserSync();
         }
+    } else {
+        // For public workspaces, still set up WebSocket subscriptions for UI updates
+        console.log('[RpcConnector] Setting up WebSocket subscriptions for public workspace');
+        console.log('[RpcConnector] Pusher instance:', $pusher);
+        
+        // Set up global WebSocket subscriptions that will be used by components
+        $pusher.onNewContract(() => {
+            console.log('[RpcConnector] New contract detected - refreshing UI');
+            // Trigger a global event that components can listen to
+            window.dispatchEvent(new CustomEvent('ethernal:newContract'));
+        });
+        
+        $pusher.onNewProcessableTransactions((transaction) => {
+            console.log('[RpcConnector] New processable transaction detected - refreshing UI');
+            // Trigger a global event that components can listen to
+            window.dispatchEvent(new CustomEvent('ethernal:newTransaction', { detail: transaction }));
+        });
+        
+        $pusher.onNewFailedTransactions((transaction) => {
+            console.log('[RpcConnector] New failed transaction detected - refreshing UI');
+            // Trigger a global event that components can listen to
+            window.dispatchEvent(new CustomEvent('ethernal:newFailedTransaction', { detail: transaction }));
+        });
     }
 
+    console.log('[RpcConnector] Setting up block subscription');
     $pusher.onNewBlock(block => {
+        console.log('[RpcConnector] New block received:', block);
         if (block.number > currentWorkspaceStore.currentBlock.number) {
             currentWorkspaceStore.updateCurrentBlock(block);
         }
+        
+        // Trigger global event for components to listen to
+        console.log('[RpcConnector] New block detected - triggering global event');
+        window.dispatchEvent(new CustomEvent('ethernal:newBlock', { detail: block }));
     });
 
     if (explorerStore.id && explorerStore.gasAnalyticsEnabled) {

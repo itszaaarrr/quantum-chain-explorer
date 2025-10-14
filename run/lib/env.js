@@ -27,8 +27,10 @@ module.exports = {
     getSoketiDefaultAppSecret: () => process.env.SOKETI_DEFAULT_APP_SECRET,
     getSoketiHost: () => process.env.SOKETI_HOST,
     getSoketiPort: () => process.env.SOKETI_PORT,
-    getSoketiScheme: () => process.env.SOKETI_SCHEME,
-    getSoketiUseTLS: () => process.env.SOKETI_USE_TLS,
+    // Default scheme based on TLS flag when not explicitly provided
+    getSoketiScheme: () => process.env.SOKETI_SCHEME || ((['1','true','yes','on'].includes(String(process.env.SOKETI_USE_TLS||'').toLowerCase())) ? 'https' : 'http'),
+    // Coerce to boolean
+    getSoketiUseTLS: () => ['1','true','yes','on'].includes(String(process.env.SOKETI_USE_TLS||'').toLowerCase()),
     getDiscordFeedbackChannelWebhook: () => process.env.DISCORD_FEEDBACK_CHANNEL_WEBHOOK,
     getMaxV2DexPairsForTrial: () => process.env.MAX_V2_DEX_PAIRS_FOR_TRIAL || 20,
     getSentryDsn: () => process.env.SENTRY_DSN,

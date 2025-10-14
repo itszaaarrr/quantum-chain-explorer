@@ -80,10 +80,13 @@ module.exports = (sequelize, DataTypes) => {
 
     async afterCreate(options) {
         const afterCreateFn = async () => {
+          
             trigger(`private-blocks`, 'new', { number: this.number, withTransactions: this.transactionsCount > 0 });
 
             const workspace = await this.getWorkspace();
             if (workspace.public) {
+                // Also publish to public channel for public workspaces
+                trigger(`public-blocks`, 'new', { number: this.number, withTransactions: this.transactionsCount > 0 });
                 await enqueue('removeStalledBlock', `removeStalledBlock-${this.id}`, { blockId: this.id }, null, null, STALLED_BLOCK_REMOVAL_DELAY);
 
                 if (workspace.tracing && workspace.tracing != 'hardhat') {
@@ -218,15 +221,24 @@ module.exports = (sequelize, DataTypes) => {
   }, {
     hooks: {
         afterBulkCreate(blocks, options) {
+          console.log(`[BLOCK HOOK] afterBulkCreate count=${blocks.length}`);
           return Promise.all(blocks.map(b => b.afterCreate(options)));
         },
         afterCreate(block, options) {
+          console.log(`[BLOCK HOOK] afterCreate number=${block.number}`);
           return block.afterCreate(options);
         },
         async afterSave(block, options) {
+            console.log(`[BLOCK HOOK] afterSave number=${block.number}`);
             const afterSaveFn = async () => {
                 // We only refresh the frontend in real time if that's a recent block to avoid spamming requests
                 trigger(`private-blocks`, 'new', { number: block.number, withTransactions: block.transactionsCount > 0 });
+                
+                // Also publish to public channel for public workspaces
+                const workspace = await block.getWorkspace();
+                if (workspace.public) {
+                    trigger(`public-blocks`, 'new', { number: block.number, withTransactions: block.transactionsCount > 0 });
+                }
             };
 
             if (options.transaction)

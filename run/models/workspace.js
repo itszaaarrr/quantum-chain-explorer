@@ -2780,6 +2780,7 @@ module.exports = (sequelize, DataTypes) => {
                     {
                         ignoreDuplicates: true,
                         returning: true,
+                        individualHooks: true,
                         transaction: sequelizeTransaction
                     }
                 );
@@ -2921,12 +2922,7 @@ module.exports = (sequelize, DataTypes) => {
                         }
                     }
 
-                    const explorer = await this.getExplorer();
-                    if (explorer) {
-                        const stripeSubscription = await explorer.getStripeSubscription();
-                        if (stripeSubscription)
-                            await stripeSubscription.increment('transactionQuota', { transaction: sequelizeTransaction });
-                    }
+                    // Stripe disabled in self-hosted: remove quota increment
                 }
 
                 return storedBlock;

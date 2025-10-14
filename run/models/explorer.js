@@ -53,16 +53,7 @@ module.exports = (sequelize, DataTypes) => {
                     as: 'domains',
                     attrbutes: ['domain']
                 },
-                {
-                    model: sequelize.models.StripeSubscription,
-                    attributes: ['id', 'stripePlanId'],
-                    as: 'stripeSubscription',
-                    include: {
-                        model: sequelize.models.StripePlan,
-                        attributes: ['capabilities'],
-                        as: 'stripePlan',
-                    }
-                },
+                // Stripe disabled in self-hosted: remove subscription/plan include
                 {
                     model: sequelize.models.User,
                     attributes: ['firebaseUserId'],

@@ -56,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, inject, computed } from 'vue';
+import { ref, onMounted, onBeforeUnmount, inject, computed } from 'vue';
 import StatNumber from './StatNumber.vue';
 
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
@@ -66,6 +66,7 @@ const currentWorkspaceStore = useCurrentWorkspaceStore();
 const explorerStore = useExplorerStore();
 
 const $server = inject('$server');
+const $pusher = inject('$pusher');
 const $fromWei = inject('$fromWei');
 
 // Reactive state
@@ -118,10 +119,32 @@ const formattedTotalSupply = computed(() => {
 });
 
 // Initialize data
+let pusherUnbinder = null;
+
 onMounted(() => {
     getActiveWalletCount();
     getTxCountTotal();
     getTxCount24h();
+
+    // Refresh stats on new blocks to keep 24h/total counts in sync with latest block number
+    if ($pusher) {
+        pusherUnbinder = $pusher.onNewBlock(() => {
+            getTxCountTotal();
+            getTxCount24h();
+            // Schedule a second fetch shortly after to avoid race conditions
+            setTimeout(() => {
+                getTxCountTotal();
+                getTxCount24h();
+            }, 400);
+        });
+    }
+});
+
+onBeforeUnmount(() => {
+    if (pusherUnbinder) {
+        pusherUnbinder.unbind();
+        pusherUnbinder = null;
+    }
 });
 </script>
 
