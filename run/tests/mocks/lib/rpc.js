@@ -1,12 +1,12 @@
 jest.mock('../../../lib/rpc', () => {
-    const ethers = require('ethers');
+    const BigNumber = require('../../../lib/bigNumberShim');
     const actual = jest.requireActual('../../../lib/rpc');
     return {
         getBalanceChange: jest.fn(),
         getNativeBalanceChange: jest.fn(),
         getProvider: jest.fn(),    
         ContractConnector: jest.fn().mockImplementation(() => ({
-            callReadMethod: jest.fn().mockResolvedValue([ethers.BigNumber.from('1')]),
+            callReadMethod: jest.fn().mockResolvedValue([BigNumber.from('1')]),
             has721Interface: jest.fn().mockResolvedValue(false),
             has721Metadata: jest.fn().mockResolvedValue(true),
             has721Enumerable: jest.fn().mockResolvedValue(true),

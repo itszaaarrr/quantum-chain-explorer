@@ -36,6 +36,15 @@ router.use('/accounts', accounts);
 router.use('/add', accounts);
 router.use('/addresses', addresses);
 router.use('/pusher', pusher);
+router.use('/test', (req, res) => {
+    const { trigger } = require('../lib/pusher');
+    const { channel, event, data } = req.body;
+    
+    console.log(`[TEST] Triggering WebSocket event: ${channel}:${event}`, data);
+    trigger(channel, event, data || { test: true, timestamp: new Date().toISOString() });
+    
+    res.json({ success: true, message: `Triggered ${channel}:${event}` });
+});
 router.use('/explorers', explorers);
 router.use('/search', search);
 router.use('/stats', stats);

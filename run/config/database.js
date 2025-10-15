@@ -1,11 +1,11 @@
 const logger = require('../lib/logger');
 module.exports = {
     development: {
-        "host": process.env.DB_HOST,
-        "username": process.env.DB_USER,
-        "database": "ethernal",
-        "password": process.env.DB_PASSWORD,
-        "port": process.env.DB_PORT,
+        "host": process.env.DB_HOST || 'localhost',
+        "username": process.env.DB_USER || 'postgres',
+        "database": process.env.DB_NAME || 'ethernal_dev',
+        "password": process.env.DB_PASSWORD || 'postgres',
+        "port": process.env.DB_PORT || 5432,
         "dialect": "postgres",
         "logging": function(sql, sequelizeObject) {
             logger.debug(sql, { instance: sequelizeObject.instance });

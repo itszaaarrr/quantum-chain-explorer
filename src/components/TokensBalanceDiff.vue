@@ -119,7 +119,7 @@
 </template>
 <script setup>
 import { ref, computed } from 'vue';
-import { BigNumber } from 'ethers';
+import { BigNumber } from '../lib/bigNumberShim';
 import { useExplorerStore } from '@/stores/explorer';
 import HashLink from './HashLink.vue';
 

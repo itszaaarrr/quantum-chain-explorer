@@ -61,7 +61,8 @@
 import VueJsonPretty from 'vue-json-pretty';
 import 'vue-json-pretty/lib/styles.css';
 import HashLink from './HashLink.vue';
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
+import { BigNumber } from '../lib/bigNumberShim';
 
 export default {
     name: 'FormattedSolVar',
@@ -98,9 +99,9 @@ export default {
         JSONPrettyCustomFormatter: function(data, _key, _path, defaultFormatResult) {
             // Handle BigInt values using ethers
             if (typeof data === 'bigint') {
-                return `"${ethers.BigNumber.from(data).toString()}"`;
+                return `"${BigNumber.from(data).toString()}"`;
             }
-            if (ethers.BigNumber.isBigNumber(data)) {
+            if (BigNumber.isBigNumber(data)) {
                 return `"${data.toString()}"`;
             }
             return typeof data === 'string' ? `"${this.formatString(data)}"` : defaultFormatResult;
@@ -108,9 +109,9 @@ export default {
         formatString: function(data) {
             // Handle BigInt values using ethers
             if (typeof data === 'bigint') {
-                return ethers.BigNumber.from(data).toString();
+                return BigNumber.from(data).toString();
             }
-            if (ethers.BigNumber.isBigNumber(data)) {
+            if (BigNumber.isBigNumber(data)) {
                 return data.toString();
             }
             if (typeof data != 'string')
@@ -134,7 +135,7 @@ export default {
             try {
                 return JSON.stringify(JSON.parse(jsonString, (key, value) => {
                     return typeof value === 'number' && !Number.isSafeInteger(value)
-                        ? ethers.BigNumber.from(value).toString() 
+                        ? BigNumber.from(value).toString() 
                         : value;
                 }));
             } catch (error) {
@@ -156,8 +157,8 @@ export default {
                     return result;
                 }
             } else if (typeof obj === 'bigint') {
-                return ethers.BigNumber.from(obj).toString();
-            } else if (ethers.BigNumber.isBigNumber(obj)) {
+                return BigNumber.from(obj).toString();
+            } else if (BigNumber.isBigNumber(obj)) {
                 return obj.toString();
             }
             return obj;
@@ -220,9 +221,9 @@ export default {
         safeValue: function() {
             // Use ethers to safely convert BigInt values to strings for display
             if (typeof this.value === 'bigint') {
-                return ethers.BigNumber.from(this.value).toString();
+                return BigNumber.from(this.value).toString();
             }
-            if (ethers.BigNumber.isBigNumber(this.value)) {
+            if (BigNumber.isBigNumber(this.value)) {
                 return this.value.toString();
             }
             if (typeof this.value === 'object' && this.value !== null) {

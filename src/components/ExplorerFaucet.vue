@@ -126,7 +126,7 @@
 </template>
 
 <script>
-import * as ethers from 'ethers';
+import * as ethers from '@armchain-ethersv6/ethers';
 const moment = require('moment');
 import { mapStores, storeToRefs } from 'pinia';
 import { useExplorerStore } from '../stores/explorer';
@@ -135,6 +135,7 @@ import ExplorerFaucetAnalytics from './ExplorerFaucetAnalytics.vue';
 import ExplorerFaucetTransactionHistory from './ExplorerFaucetTransactionHistory.vue';
 import CreateExplorerFaucetModal from './CreateExplorerFaucetModal.vue';
 import HashLink from './HashLink.vue';
+import { BigNumber } from '../lib/bigNumberShim';
 
 export default{
     name: 'ExplorerFaucet',
@@ -262,13 +263,13 @@ export default{
             if (!this.balance)
                 return null;
 
-            return ethers.BigNumber.from(this.balance).isZero();
+            return BigNumber.from(this.balance).isZero();
         },
         isFaucetAlmostEmpty() {
             if (!this.balance)
                 return null;
 
-            return !this.isFaucetEmpty && ethers.BigNumber.from(this.balance).lt(ethers.BigNumber.from(this.faucet.amount));
+            return !this.isFaucetEmpty && BigNumber.from(this.balance).lt(BigNumber.from(this.faucet.amount));
         },
         slicedRequests() {
             return this.showAllRequests ? this.orderedRequests : this.orderedRequests.slice(0, 5);
@@ -281,7 +282,7 @@ export default{
             return this.explorerStore.token || 'ETH';
         },
         formattedAmount() {
-            return ethers.utils.formatUnits(this.faucet.amount);
+            return ethers.formatUnits(this.faucet.amount);
         },
         formattedFrequency() {
             const roundedMinutes = Math.round(this.faucet.interval);

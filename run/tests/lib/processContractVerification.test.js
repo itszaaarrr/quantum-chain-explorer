@@ -3,30 +3,24 @@ require('../mocks/models');
 require('../mocks/lib/queue');
 const db = require('../../lib/firebase');
 
-jest.mock('solc', () => ({
-    loadRemoteVersion: jest.fn((compiler, cb) => {
-        cb(null, {
-            compile: jest.fn().mockReturnValue(JSON.stringify({
-                contracts: {
-                    source: {
-                        MyContract: {
-                            evm: {
-                                bytecode: {
-                                    object: '12341234123412341234123412341234000100011110001'
-                                }
+jest.mock('web-solc', () => ({
+    fetchAndLoadSolc: jest.fn(async () => ({
+        compile: jest.fn().mockReturnValue(JSON.stringify({
+            contracts: {
+                source: {
+                    MyContract: {
+                        evm: {
+                            bytecode: {
+                                object: '12341234123412341234123412341234000100011110001'
                             }
                         }
                     }
                 }
-            }))
-        })
-    })
+            }
+        }))
+    }))
 }));
-const solc = require('solc');
-
-jest.mock('solc/linker', () => ({
-    linkBytecode: jest.fn().mockReturnValue('12341234123412341234123412341234abcd000100011110001')
-}));
+const webSolc = require('web-solc');
 
 const processContractVerification = require('../../lib/processContractVerification');
 
@@ -37,10 +31,8 @@ describe('processContractVerification', () => {
     jest.spyOn(db, 'getUserById').mockResolvedValue({ id: 1, firebaseUserId: '123' });
 
     it('Should rethrow compiler errors', async () => {
-        jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((compiler, cb) => {
-            cb(null, {
-                compile: jest.fn().mockReturnValue(JSON.stringify({ errors: [{ severity: 'error', message: 'error' }] }))
-            })
+        jest.spyOn(webSolc, 'fetchAndLoadSolc').mockResolvedValueOnce({
+            compile: jest.fn().mockReturnValue(JSON.stringify({ errors: [{ severity: 'error', message: 'error' }] }))
         });
 
         const message = {
@@ -64,24 +56,22 @@ describe('processContractVerification', () => {
     it('Should handle imports', async () => {
         jest.spyOn(db, 'getContractDeploymentTxByAddress').mockResolvedValueOnce({ data: '0x12341234123412341234123412341234000100011110001' });
 
-        jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((compiler, cb) => {
-            cb(null, {
-                compile: jest.fn((inputs, importsObj) => {
-                    importsObj.import('Import.sol');
-                    return JSON.stringify({
-                        contracts: {
-                            source: {
-                                MyContract: {
-                                    evm: {
-                                        bytecode: {
-                                            object: '12341234123412341234123412341234000100011110001'
-                                        }
+        jest.spyOn(webSolc, 'fetchAndLoadSolc').mockResolvedValueOnce({
+            compile: jest.fn((inputs, importsObj) => {
+                importsObj.import('Import.sol');
+                return JSON.stringify({
+                    contracts: {
+                        source: {
+                            MyContract: {
+                                evm: {
+                                    bytecode: {
+                                        object: '12341234123412341234123412341234000100011110001'
                                     }
                                 }
                             }
                         }
-                    });
-                })
+                    }
+                });
             })
         });
 
@@ -112,11 +102,9 @@ describe('processContractVerification', () => {
     });
 
     it('Should throw an error if imports are missing', async () => {
-        jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((compiler, cb) => {
-            cb(null, {
-                compile: jest.fn((inputs, importsObj) => {
-                    importsObj.import('Import.sol');
-                })
+        jest.spyOn(webSolc, 'fetchAndLoadSolc').mockResolvedValueOnce({
+            compile: jest.fn((inputs, importsObj) => {
+                importsObj.import('Import.sol');
             })
         });
 
@@ -139,9 +127,7 @@ describe('processContractVerification', () => {
     });
 
     it('Should throw an error if it cannot load the compiler', async () => {
-        jest.spyOn(solc, 'loadRemoteVersion').mockImplementationOnce((compiler, cb) => {
-            cb(new Error('Invalid compiler'), null);
-        });
+        jest.spyOn(webSolc, 'fetchAndLoadSolc').mockRejectedValueOnce(new Error('Invalid compiler'));
         const message = {
             code: {
                 sources: { source: 'source' },

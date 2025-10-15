@@ -57,7 +57,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 import { storeToRefs } from 'pinia';
 import { useExplorerStore } from '../stores/explorer';
 import HashLink from './HashLink.vue';
@@ -97,7 +97,7 @@ const jsonInterface = computed(() => {
         if (props.step.contract) {
             const contract = props.step.contract.proxyContract ? props.step.contract.proxyContract : props.step.contract;
             if (contract && contract.abi) {
-                return new ethers.utils.Interface(contract.abi);
+                return new ethers.Interface(contract.abi);
             }
         }
 
@@ -108,12 +108,12 @@ const jsonInterface = computed(() => {
 
             // Check if it's an ERC20 function
             if (SELECTORS.erc20.functions.includes(methodSig)) {
-                return new ethers.utils.Interface(ERC20_ABI);
+                return new ethers.Interface(ERC20_ABI);
             }
 
             // Check if it's an ERC721 function
             if (SELECTORS.erc721.functions.includes(methodSig)) {
-                return new ethers.utils.Interface(ERC721_ABI);
+                return new ethers.Interface(ERC721_ABI);
             }
         }
         

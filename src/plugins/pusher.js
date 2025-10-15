@@ -1,138 +1,257 @@
 const Pusher = require('pusher-js');
 import { storeToRefs } from 'pinia';
 import { useEnvStore } from '../stores/env';
-import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useUserStore } from '../stores/user';
 import { sanitize } from '../lib/utils';
 Pusher.logToConsole = import.meta.env.NODE_ENV == 'development' && true;
 
+// Enhanced debugging for WebSocket issues
+const debugPusher = (message, data = null) => {
+    console.log(`[PUSHER DEBUG] ${message}`, data || '');
+};
+
 export default {
     install(app) {
-        let envStore, currentWorkspaceStore, userStore, apiToken, pusher;
+        let envStore, userStore, apiToken, pusher;
+        let isInitialized = false;
 
         const $pusher = {
             init() {
+                if (isInitialized && pusher)
+                    return pusher;
+
                 envStore = useEnvStore();
-                currentWorkspaceStore = useCurrentWorkspaceStore();
                 userStore = useUserStore();
-                apiToken = localStorage.getItem('apiToken');
+                apiToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+
+                debugPusher('Initializing Pusher with config:', {
+                    soketiKey: envStore.soketiKey,
+                    soketiHost: envStore.soketiHost,
+                    soketiPort: envStore.soketiPort,
+                    soketiWssPort: envStore.soketiWssPort,
+                    soketiForceTLS: envStore.soketiForceTLS,
+                    apiRoot: envStore.apiRoot,
+                    apiToken: apiToken ? 'present' : 'missing'
+                });
 
                 pusher = envStore.soketiKey ?
                     new Pusher(envStore.soketiKey, {
                         wsHost: envStore.soketiHost,
-                        wsPort: envStore.soketiPort,
+                        wsPort: envStore.soketiPort || 80,
+                        wssPort: envStore.soketiWssPort || 443,
                         forceTLS: envStore.soketiForceTLS,
-                        enabledTransports: ['ws', 'wss'],
+                        enabledTransports: ['ws'],
                         userAuthentication: {
-                            headersProvider: () => apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {}
+                            headersProvider: () => {
+                                const token = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                                debugPusher('User auth headers:', token ? 'Bearer token present' : 'No token');
+                                return token ? { 'Authorization': `Bearer ${token}` } : {}
+                            }
                         },
                         channelAuthorization: {
                             endpoint: `${envStore.apiRoot}/api/pusher/authorization`,
-                            headersProvider: () => apiToken ? { 'Authorization': `Bearer ${apiToken}` } : {},
+                            headersProvider: () => {
+                                const token = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                                debugPusher('Channel auth headers:', token ? 'Bearer token present' : 'No token');
+                                return token ? { 'Authorization': `Bearer ${token}` } : {}
+                            },
                             params: sanitize({
-                                    firebaseUserId: storeToRefs(userStore).firebaseUserId.value,
-                                    workspace: storeToRefs(currentWorkspaceStore).name.value
+                                firebaseUserId: storeToRefs(userStore).firebaseUserId.value
                             })
                         }
                     }) : {
                         subscribe: () => ({ bind: () => {}, unbind: () => {} }),
                         unsubscribe: () => {}
                     };
+
+                // Add connection event listeners for debugging
+                if (pusher && pusher.connection) {
+                    pusher.connection.bind('connecting', () => {
+                        debugPusher('Pusher connecting...');
+                    });
+                    
+                    pusher.connection.bind('connected', () => {
+                        debugPusher('Pusher connected successfully');
+                    });
+                    
+                    pusher.connection.bind('disconnected', () => {
+                        debugPusher('Pusher disconnected');
+                    });
+                    
+                    pusher.connection.bind('error', (error) => {
+                        debugPusher('Pusher connection error:', error);
+                    });
+                    
+                    pusher.connection.bind('state_change', (states) => {
+                        debugPusher('Pusher state changed:', states);
+                    });
+                }
+
+                isInitialized = true;
+                return pusher;
             },
 
             onNewContractLog(handler, address, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-contractLog;workspace=${workspaceId};contract=${address}`;
+                // Use public channel if no auth token, private channel if authenticated
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-contractLog;contract=${address}` : `public-contractLog;contract=${address}`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
-                channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                
+                channel.bind('subscription_succeeded', () => {
+                    debugPusher('Successfully subscribed to:', channelString);
+                });
+                
+                channel.bind('subscription_error', (error) => {
+                    debugPusher('Subscription error for:', channelString, error);
+                });
+                
+                channel.bind('new', (data) => {
+                    debugPusher('Received new event on:', channelString, data);
+                    handler(data);
+                }, context);
+                
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onUpdatedAccount(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-accounts;workspace=${workspaceId}`;
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-accounts` : `public-accounts`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
                 channel.bind('updated', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewFailedTransactions(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channel = pusher.subscribe(`private-failedTransactions;workspace=${workspaceId}`);
-                return channel.bind('new', handler, context);
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-failedTransactions` : `public-failedTransactions`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
+                const channel = pusher.subscribe(channelString);
+                channel.bind('new', handler, context);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewProcessableTransactions(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channel = pusher.subscribe(`private-processableTransactions;workspace=${workspaceId}`);
-                return channel.bind('new', handler, context);
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-processableTransactions` : `public-processableTransactions`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
+                const channel = pusher.subscribe(channelString);
+                channel.bind('new', handler, context);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewBlock(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-blocks;workspace=${workspaceId}`;
+                console.log("onNewBlock");
+                
+                // Use public channel if no auth token, private channel if authenticated
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-blocks` : `public-blocks`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
-                return channel.bind('new', handler, context);
+                
+                channel.bind('subscription_succeeded', () => {
+                    debugPusher('Successfully subscribed to:', channelString);
+                });
+                
+                channel.bind('subscription_error', (error) => {
+                    debugPusher('Subscription error for:', channelString, error);
+                });
+                
+                channel.bind('new', (data) => {
+                    debugPusher('Received new event on:', channelString, data);
+                    handler(data);
+                }, context);
+                
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewContract(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channel = pusher.subscribe(`private-contracts;workspace=${workspaceId}`);
-                return channel.bind('new', handler, context);
+                // Use public channel if no auth token, private channel if authenticated
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-contracts` : `public-contracts`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
+                const channel = pusher.subscribe(channelString);
+                
+                channel.bind('subscription_succeeded', () => {
+                    debugPusher('Successfully subscribed to:', channelString);
+                });
+                
+                channel.bind('subscription_error', (error) => {
+                    debugPusher('Subscription error for:', channelString, error);
+                });
+                
+                channel.bind('new', (data) => {
+                    debugPusher('Received new event on:', channelString, data);
+                    handler(data);
+                }, context);
+                
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onDestroyedContract(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-contracts;workspace=${workspaceId}`;
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-contracts` : `public-contracts`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
-                return channel.bind('destroyed', handler, context);
+                channel.bind('destroyed', handler, context);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewTransaction(handler, context, address) {
-                const workspaceId = currentWorkspaceStore.id;
-                const params = [`workspace=${workspaceId}`];
-                if (address)
-                    params.push(`address=${address}`)
-                const channelString = `private-transactions;${params.join(';')}`;
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const params = [];
+                if (address) params.push(`address=${address}`);
+                const channelString = params.length ? 
+                    (hasToken ? `private-transactions;${params.join(';')}` : `public-transactions;${params.join(';')}`) : 
+                    (hasToken ? `private-transactions` : `public-transactions`);
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewToken(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-tokens;workspace=${workspaceId}`;
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-tokens` : `public-tokens`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewNft(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-nft;workspace=${workspaceId}`;
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-nft` : `public-nft`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onUserUpdated(handler, context) {
-                const userId = userStore.id;
-                const channelString = `private-cache-users;id=${userId}`;
+                const userId = useUserStore().id;
+                if (!userId) return { unbind: () => {} };
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-cache-users;id=${userId}` : `public-cache-users;id=${userId}`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
                 channel.bind('updated', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             },
 
             onNewBlockEvent(handler, context) {
-                const workspaceId = currentWorkspaceStore.id;
-                const channelString = `private-cache-block-events;workspace=${workspaceId}`;
+                const hasToken = localStorage.getItem('ssoApiToken') || localStorage.getItem('apiToken');
+                const channelString = hasToken ? `private-cache-block-events` : `public-cache-block-events`;
+                debugPusher('Subscribing to channel:', channelString, hasToken ? '(private)' : '(public)');
                 const channel = pusher.subscribe(channelString);
                 channel.bind('new', handler, context);
-                return () => pusher.unsubscribe(channelString);
+                return { unbind: () => pusher.unsubscribe(channelString) };
             }
         }
 
         app.config.globalProperties.$pusher = $pusher;
         app.provide('$pusher', $pusher);
+        $pusher.init();
     }
 };

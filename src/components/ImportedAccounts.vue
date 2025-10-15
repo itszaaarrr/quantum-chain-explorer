@@ -71,7 +71,8 @@ import AddAccountModal from './AddAccountModal.vue';
 import UnlockAccountModal from './UnlockAccountModal.vue';
 import HashLink from './HashLink.vue';
 import fromWei from '../filters/FromWei';
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
+import { BigNumber } from '../lib/bigNumberShim';
 
 const $server = inject('$server');
 const $pusher = inject('$pusher');
@@ -147,7 +148,7 @@ function getAccounts({ page, itemsPerPage, sortBy } = {}) {
             for (let i = 0; i < accounts.value.length; i++) {
                 $server.getAccountBalance(accounts.value[i].address)
                     .then(rawBalance => {
-                        const balance = ethers.BigNumber.from(rawBalance).toString();
+                        const balance = BigNumber.from(rawBalance).toString();
                         accounts.value[i].balance = balance;
                     });
             }

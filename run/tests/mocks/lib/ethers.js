@@ -1,5 +1,6 @@
-jest.mock('ethers', () => {
-    const original = jest.requireActual('ethers');
+const BigNumber = require('../../../lib/bigNumberShim');
+jest.mock('@armchain-ethersv6/ethers', () => {
+    const original = jest.requireActual('@armchain-ethersv6/ethers');
 
     const provider = {
         send: (command) => {
@@ -41,7 +42,7 @@ jest.mock('ethers', () => {
 
     Object.defineProperty(ethers, 'providers', { value: providers });
     Object.defineProperty(ethers, 'Contract', { value: contract, writable: true });
-    Object.defineProperty(ethers, 'BigNumber', { value: original.BigNumber });
+    Object.defineProperty(ethers, 'BigNumber', { value: BigNumber });
     Object.defineProperty(ethers, 'utils', { value: original.utils });
 
     return ethers;

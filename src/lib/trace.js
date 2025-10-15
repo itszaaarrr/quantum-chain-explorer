@@ -1,4 +1,5 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
+import { BigNumber } from './bigNumberShim';
 
 export const parseTrace = async (from, trace, provider) => {
     const opCodes = ['CALL', 'CALLCODE', 'DELEGATECALL', 'STATICCALL', 'CREATE', 'CREATE2'];
@@ -31,7 +32,7 @@ export const parseTrace = async (from, trace, provider) => {
                 }
 
                 const address = `0x${log.stack[log.stack.length - 2].slice(-40)}`.toLowerCase();
-                const value = ethers.BigNumber.from(log.stack[log.stack.length - 3]).toString();
+                const value = BigNumber.from(log.stack[log.stack.length - 3]).toString();
                 const bytecode = await provider.getCode(address);
                 parsedOps.push({
                     value,
@@ -40,7 +41,7 @@ export const parseTrace = async (from, trace, provider) => {
                     input: input == '0x' ? '' : input,
                     returnData: out == '0x' ? '' : out,
                     depth: log.depth,
-                    contractHashedBytecode: bytecode != '0x' ? ethers.utils.keccak256(bytecode) : ''
+                    contractHashedBytecode: bytecode != '0x' ? ethers.keccak256(bytecode) : ''
                 })
                 break;
             }
@@ -76,7 +77,7 @@ export const parseTrace = async (from, trace, provider) => {
                     input: input == '0x' ? '' : input,
                     returnData: out == '0x' ? '' : out,
                     depth: log.depth,
-                    contractHashedBytecode: ethers.utils.keccak256(bytecode)
+                    contractHashedBytecode: ethers.keccak256(bytecode)
                 })
                 break;
             }
@@ -89,12 +90,12 @@ export const parseTrace = async (from, trace, provider) => {
                 const s = `0x${stackCopy.pop()}`;
 
                 const creationBytecode = `0x${log.memory.join('').slice(p, p + n)}`;
-                const hashedCreationBytecode = ethers.utils.keccak256(creationBytecode);
+                const hashedCreationBytecode = ethers.keccak256(creationBytecode);
 
-                const address = ethers.utils.getCreate2Address(from, s, hashedCreationBytecode);
+                const address = ethers.getCreate2Address(from, s, hashedCreationBytecode);
 
                 const runtimeBytecode = await provider.getCode(address);
-                const contractHashedBytecode = ethers.utils.keccak256(runtimeBytecode);
+                const contractHashedBytecode = ethers.keccak256(runtimeBytecode);
 
                 parsedOps.push({
                     op: log.op,

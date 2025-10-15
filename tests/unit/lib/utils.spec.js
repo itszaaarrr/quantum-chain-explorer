@@ -1,6 +1,6 @@
 import { sanitize, getProvider, processMethodCallParam, shortRpcUrl, BNtoSignificantDigits } from '@/lib/utils.js';
 const Web3 = require('web3');
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const BigNumber = ethers.BigNumber;
 
 describe('BNtoSignificantDigits', () => {

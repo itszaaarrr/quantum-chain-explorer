@@ -1,4 +1,4 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const axios = require('axios');
 import { sanitize } from './utils';
 
@@ -13,10 +13,10 @@ const getProvider = function(url) {
 
     let provider;
     if (rpcServer.protocol == 'http:' || rpcServer.protocol == 'https:') {
-        provider = ethers.providers.JsonRpcProvider;
+        provider = ethers.JsonRpcProvider;
     }
     else if (rpcServer.protocol == 'ws:' || rpcServer.protocol == 'wss:') {
-        provider = ethers.providers.WebSocketProvider;
+        provider = ethers.WebSocketProvider;
     }
 
     let authenticatedUrl = url;

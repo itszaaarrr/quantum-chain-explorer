@@ -60,7 +60,7 @@
             </template>
         </template>
         <template v-slot:item.blockNumber="{ item }">
-            <router-link style="text-decoration: none;" :to="'/block/' + item.blockNumber" :contract="item.contract">{{ ethers.utils.commify(item.blockNumber) }}</router-link>
+            <router-link style="text-decoration: none;" :to="'/block/' + item.blockNumber" :contract="item.contract">{{ commify(item.blockNumber) }}</router-link>
         </template>
         <template v-slot:item.to="{ item }">
             <v-chip size="x-small" class="mr-2" v-if="item.to && item.to === currentAddress">self</v-chip>
@@ -76,7 +76,7 @@
     </v-data-table-server>
 </template>
 <script setup>
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 import { shallowRef, ref, onMounted, onUnmounted, inject, defineEmits, watch } from 'vue';
 
 import HashLink from './HashLink.vue';
@@ -84,6 +84,7 @@ import MethodDetailsChip from './MethodDetailsChip.vue';
 
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 import { getGasPriceFromTransaction } from '@/lib/utils';
+import { commify } from '../lib/bigNumberShim';
 
 const props = defineProps({
     currentAddress: String,
@@ -197,7 +198,9 @@ onMounted(() => {
             { title: 'Fee', key: 'fee', sortable: false }
         ];
 
+    console.log('[TransactionsList] Setting up WebSocket subscription for new transactions');
     pusherUnsubscribe.value = $pusher.onNewTransaction(transaction => {
+        console.log('[TransactionsList] onNewTransaction fired with data:', transaction);
         if (lastUpdatedAt.value && Date.now() - lastUpdatedAt.value < DEBOUNCING_DELAY)
             return;
 
@@ -215,12 +218,50 @@ onMounted(() => {
             getTransactions(currentOptions.value);
         }
     }, props.address);
+
+    // Also listen for global events from RpcConnector
+    const handleGlobalNewTransaction = (event) => {
+        console.log('[TransactionsList] Global new transaction event received - refreshing transactions');
+        const transaction = event.detail;
+        
+        if (lastUpdatedAt.value && Date.now() - lastUpdatedAt.value < DEBOUNCING_DELAY)
+            return;
+
+        if (props.blockNumber) {
+            if (transaction.blockNumber == props.blockNumber) {
+                getTransactions(currentOptions.value);
+            }
+        }
+        else if (props.address) {
+            if (transaction.from == props.address || transaction.to == props.address) {
+                getTransactions(currentOptions.value);
+            }
+        }
+        else {
+            getTransactions(currentOptions.value);
+        }
+    };
+
+    window.addEventListener('ethernal:newTransaction', handleGlobalNewTransaction);
+    
+    // Store the event listener for cleanup
+    window._transactionsListGlobalListener = handleGlobalNewTransaction;
 });
 
 onUnmounted(() => {
     if (pusherUnsubscribe.value) {
-        pusherUnsubscribe.value();
+        if (typeof pusherUnsubscribe.value.unbind === 'function') {
+            pusherUnsubscribe.value.unbind();
+        } else if (typeof pusherUnsubscribe.value === 'function') {
+            pusherUnsubscribe.value();
+        }
         pusherUnsubscribe.value = null;
+    }
+    
+    // Clean up global event listener
+    if (window._transactionsListGlobalListener) {
+        window.removeEventListener('ethernal:newTransaction', window._transactionsListGlobalListener);
+        window._transactionsListGlobalListener = null;
     }
 });
 

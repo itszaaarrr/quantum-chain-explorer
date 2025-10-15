@@ -4,7 +4,7 @@ const {
   Sequelize
 } = require('sequelize');
 const Op = Sequelize.Op
-const ethers = require('ethers');
+const BigNumber = require('../lib/bigNumberShim');
 const { trigger } = require('../lib/pusher');
 const { enqueue } = require('../lib/queue');
 const { sanitize } = require('../lib/utils');
@@ -66,7 +66,7 @@ module.exports = (sequelize, DataTypes) => {
             tokenTransferId: this.id,
             blockNumber: transaction.blockNumber,
             timestamp: transaction.timestamp,
-            amount: ethers.BigNumber.from(this.amount).toString(),
+            amount: BigNumber.from(this.amount).toString(),
             token: this.token,
             tokenType: contract ? contract.patterns[0] : null,
             src: this.src,
@@ -221,8 +221,12 @@ module.exports = (sequelize, DataTypes) => {
                 );
         }
 
-        if (!transaction.workspace.public)
-            trigger(`private-processableTransactions;workspace=${transaction.workspace.id}`, 'new', transaction.toJSON());
+        if (!transaction.workspace.public) {
+            trigger(`private-processableTransactions`, 'new', transaction.toJSON());
+        } else {
+            // Publish to public channel for public workspaces
+            trigger(`public-processableTransactions`, 'new', transaction.toJSON());
+        }
     }
   }
   TokenTransfer.init({

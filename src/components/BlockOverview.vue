@@ -303,7 +303,7 @@
 import { inject } from 'vue';
 import { useExplorerStore } from '../stores/explorer';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
-import { utils } from 'ethers';
+import { commify } from '../lib/bigNumberShim';
 import HashLink from './HashLink.vue';
 import ExpandableText from './ExpandableText.vue';
 import OrbitBlockStatus from './OrbitBlockStatus.vue';
@@ -338,8 +338,6 @@ const l1StatusLabels = {
     challenged: 'Challenged',
     confirmed: 'Finalized'
 };
-// Methods
-const commify = utils.commify;
 
 // Calculate gas used percentage with 2 decimal places
 const calculateGasPercentage = (gasUsed, gasLimit) => {

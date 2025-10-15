@@ -1,4 +1,4 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const db = require('../lib/firebase');
 const { sanitize } = require('../lib/utils');
 const { getProvider } = require('../lib/rpc');
@@ -41,10 +41,10 @@ module.exports = async job => {
         const res = await provider.call({ to: transaction.to, data: transaction.data, value: transaction.value }, transaction.blockNumber);
         let reason;
         if (transaction.contract && transaction.contract.abi) {
-            const iface = new ethers.utils.Interface(transaction.contract.abi);
+            const iface = new ethers.Interface(transaction.contract.abi);
             reason = iface.decodeErrorResult(res.substring(0, 10), res);
         } else
-            reason = ethers.utils.toUtf8String('0x' + res.substr(138));
+            reason = ethers.toUtf8String('0x' + res.substr(138));
         errorObject = { parsed: true, message: reason };
     } catch(error) {
         const parsedError = JSON.parse(JSON.stringify(error));

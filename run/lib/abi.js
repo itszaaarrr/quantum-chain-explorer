@@ -1,4 +1,4 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const { stringifyBns } = require('./utils');
 
 const SELECTORS = require('./abis/selectors.json');
@@ -70,7 +70,7 @@ const findAbiForFunction = (signature) => {
 };
 
 const decodeLog = (log, abi) => {
-    const ethersInterface = new ethers.utils.Interface(abi);
+    const ethersInterface = new ethers.Interface(abi);
     let decodedLog;
 
     try {
@@ -81,7 +81,7 @@ const decodeLog = (log, abi) => {
             try {
                 const eventTopic = ethersInterface.getEventTopic(event)
                 const fragment = ethersInterface.getEvent(eventTopic);
-                decodedLog = new ethers.utils.LogDescription({
+                decodedLog = new ethers.LogDescription({
                     eventFragment: fragment,
                     name: fragment.name,
                     signature: fragment.format(),
@@ -126,14 +126,24 @@ const getTransactionMethodDetails = (transaction, abi) => {
     try {
         const contractAbi = abi ? abi : findAbiForFunction(transaction.data.slice(0, 10))
 
-        if (!contractAbi)
+        if (!contractAbi) {
             return transaction.data.length > 10 ? {
                 sighash: transaction.data.slice(0, 10)
             } : {};
+        }
 
-        const jsonInterface = new ethers.utils.Interface(contractAbi);
+        const jsonInterface = new ethers.Interface(contractAbi);
         const parsedTransactionData = jsonInterface.parseTransaction(transaction);
-        const fragment = parsedTransactionData.functionFragment;
+        console.log("parsed transaction data :", parsedTransactionData);
+        
+        if (!parsedTransactionData || !parsedTransactionData.fragment) {
+            console.log("No function fragment found for method", transaction.data.slice(0, 10), "in ABI");
+            return transaction.data.length > 10 ? {
+                sighash: transaction.data.slice(0, 10)
+            } : {};
+        }
+        
+        const fragment = parsedTransactionData.fragment;
 
         const label = [`${fragment.name}(`];
         const inputsLabel = [];
@@ -161,12 +171,92 @@ const getTransactionMethodDetails = (transaction, abi) => {
         return {
             name: parsedTransactionData.name,
             label: label.join(''),
-            signature: `${fragment.name}(` + fragment.inputs.map((input) => `${input.type} ${input.name}`).join(', ') + ')'
+            signature: `${fragment.name}(${fragment.inputs.map((input) => `${input.type} ${input.name}`).join(', ')})`
         };
-    } catch(_error) {
+    } catch(error) {
+        console.log("getTransactionMethodDetails error:", error.message);
         return transaction.data.length > 10 ? {
             sighash: transaction.data.slice(0, 10)
         } : {};
+    }
+};
+
+const getDecodedInputData = (transaction, abi) => {
+    try {
+        if (!transaction.data || transaction.data.length < 10) {
+            return null;
+        }
+
+        const contractAbi = abi ? abi : findAbiForFunction(transaction.data.slice(0, 10));
+        
+        if (!contractAbi) {
+            return {
+                methodId: transaction.data.slice(0, 10),
+                methodSignature: null,
+                args: []
+            };
+        }
+
+        const jsonInterface = new ethers.Interface(contractAbi);
+        const parsedTransactionData = jsonInterface.parseTransaction(transaction);
+
+        if (!parsedTransactionData || !parsedTransactionData.fragment) {
+            console.log("No function fragment found for method", transaction.data.slice(0, 10), "in ABI (getDecodedInputData)");
+            return {
+                methodId: transaction.data.slice(0, 10),
+                methodSignature: null,
+                args: []
+            };
+        }
+
+        const fragment = parsedTransactionData.fragment;
+
+        // Build method signature
+        const methodSignature = `${fragment.name}(${fragment.inputs.map(input => `${input.type}${input.name ? ` ${input.name}` : ''}`).join(', ')})`;
+        
+        // Build args array with indexed status and data
+        const args = fragment.inputs.map((input, index) => {
+            const value = parsedTransactionData.args[index];
+            let stringValue;
+            
+            try {
+                // Convert BigInt and BigNumber-like values to strings
+                if (typeof value === 'bigint') {
+                    stringValue = value.toString();
+                } else if (value && typeof value === 'object' && 'toString' in value) {
+                    stringValue = value.toString();
+                } else if (Array.isArray(value)) {
+                    stringValue = value.map(item => {
+                        if (typeof item === 'bigint') return item.toString();
+                        if (item && typeof item === 'object' && 'toString' in item) return item.toString();
+                        return item;
+                    });
+                } else {
+                    stringValue = value;
+                }
+            } catch(_) {
+                stringValue = value;
+            }
+
+            return {
+                name: input.name || `arg${index}`,
+                type: input.type,
+                indexed: false, // Function inputs are never indexed
+                data: stringValue
+            };
+        });
+
+        return {
+            methodId: transaction.data.slice(0, 10),
+            methodSignature,
+            args
+        };
+    } catch(_error) {
+        return {
+            methodId: transaction.data.slice(0, 10),
+            methodSignature: null,
+            args: []
+        };
     }
 };
 
@@ -174,6 +264,7 @@ module.exports = {
     decodeLog: decodeLog,
     getTokenTransfer: getTokenTransfer,
     getTransactionMethodDetails: getTransactionMethodDetails,
+    getDecodedInputData: getDecodedInputData,
     findAbiForFunction: findAbiForFunction,
     getV2PoolReserves: getV2PoolReserves,
     detectStandard: detectStandard

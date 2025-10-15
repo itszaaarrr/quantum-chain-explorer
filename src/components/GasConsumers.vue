@@ -27,7 +27,7 @@
                     {{ fromWei(item.gasCost, 'ether', currentWorkspaceStore.chain.token, false, 3) }}
                 </template>
                 <template v-slot:item.percentUsed="{ item }">
-                    <span v-tooltip="`Gas Units Used: ${ethers.utils.commify(item.gasUsed)}`">
+                    <span v-tooltip="`Gas Units Used: ${ethers.commify(item.gasUsed)}`">
                         {{
                             item.percentUsed ?
                             (item.percentUsed > 0.0001 ? (item.percentUsed * 100).toFixed(2) : '<0.01') :
@@ -41,7 +41,7 @@
 </template>
 <script setup>
 import { inject, ref, onMounted, watch, computed } from 'vue';
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 import { useTheme } from 'vuetify';
 import { getBestContrastingColor } from '../lib/utils';
 

@@ -50,7 +50,7 @@
 
 <script setup>
 import { ref, inject } from 'vue';
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 import LineChart from './LineChart.vue';
 import DateRangeSelector from './DateRangeSelector.vue';
 
@@ -113,7 +113,7 @@ const getCirculatingSupply = async (from, to) => {
             xLabels: data.map(t => t.date),
             data: data.map(t => {
                 if (props.tokenType === 'erc20') {
-                    return parseFloat(ethers.utils.formatUnits(t.amount, props.tokenDecimals || 'ether'));
+                    return parseFloat(ethers.formatUnits(t.amount, props.tokenDecimals || 'ether'));
                 }
                 return t.amount;
             })

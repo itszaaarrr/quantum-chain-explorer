@@ -1,9 +1,10 @@
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 import { storeToRefs } from 'pinia';
 import { useEnvStore } from '../stores/env';
 import { useUserStore } from '../stores/user';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { useExplorerStore } from '../stores/explorer';
+import { BigNumber, commify } from '../lib/bigNumberShim';
 const Web3 = require('web3');
 const Axios = require('axios');
 let setupCache;
@@ -52,10 +53,10 @@ const serverFunctions = {
 
         let provider;
         if (rpcServer.protocol == 'http:' || rpcServer.protocol == 'https:') {
-            provider = ethers.providers.JsonRpcProvider;
+            provider = ethers.JsonRpcProvider;
         }
         else if (rpcServer.protocol == 'ws:' || rpcServer.protocol == 'wss:') {
-            provider = ethers.providers.WebSocketProvider;
+            provider = ethers.WebSocketProvider;
         }
 
         let authenticatedUrl = url;
@@ -145,7 +146,7 @@ const serverFunctions = {
     },
     callContractReadMethod: async function(data) {
         try {
-            var provider = data.provider ? new ethers.providers.Web3Provider(data.provider, 'any') : serverFunctions._getProvider(data.rpcServer);
+            var provider = data.provider ? new ethers.Web3Provider(data.provider, 'any') : serverFunctions._getProvider(data.rpcServer);
             var signer;
             var options = sanitize({
                 gasLimit: data.options.gasLimit,
@@ -250,8 +251,8 @@ const serverFunctions = {
     },
 
     getBalanceChanges: async function(account, token, block, rpcServer) {
-        let currentBalance = ethers.BigNumber.from('0');
-        let previousBalance = ethers.BigNumber.from('0');
+        let currentBalance = BigNumber.from('0');
+        let previousBalance = BigNumber.from('0');
 
         const contract = { address: token, abi : ['function balanceOf(address owner) view returns (uint256)'] };
         const previsouBlockNumber = Math.max(0, parseInt(block) - 1);
@@ -264,12 +265,12 @@ const serverFunctions = {
                 params: { 0: account },
                 rpcServer: rpcServer
             })
-            if (ethers.BigNumber.isBigNumber(res[0]))
+            if (BigNumber.isBigNumber(res[0]))
                 currentBalance = res[0];
             else
-                currentBalance = ethers.BigNumber.from('0')
+                currentBalance = BigNumber.from('0')
         } catch(_error) {
-            currentBalance = ethers.BigNumber.from('0')
+            currentBalance = BigNumber.from('0')
         }
 
         if (block > 1) {
@@ -282,12 +283,12 @@ const serverFunctions = {
                     rpcServer: rpcServer
                 });
 
-                if (ethers.BigNumber.isBigNumber(res[0]))
+                if (BigNumber.isBigNumber(res[0]))
                     previousBalance = res[0];
                 else
-                    previousBalance = ethers.BigNumber.from('0');
+                    previousBalance = BigNumber.from('0');
             } catch(_error) {
-                previousBalance = ethers.BigNumber.from('0');
+                previousBalance = BigNumber.from('0');
             }
         }
 
@@ -312,7 +313,7 @@ const serverFunctions = {
 
             return {
                 parsed: true,
-                message: ethers.utils.toUtf8String('0x' + res.substr(138))
+                message: ethers.toUtf8String('0x' + res.slice(138))
             };
         } catch(error) {
             if (error.response) {
@@ -1389,7 +1390,7 @@ export default {
                     ...options
                 };
                 const resource = `${envStore.apiRoot}/api/blocks`;
-                return axios.get(resource, { params, cache: { ttl: CACHE_TTL }});
+                return axios.get(resource, { params, cache: { ttl: 0 }});
             },
 
             getBlock(number, withTransactions = true) {
@@ -1687,7 +1688,9 @@ export default {
 
             async processContracts(rpcServer) {
                 try {
+                    console.log(rpcServer);
                     const contracts = (await this.getProcessableContracts()).data;
+                    console.log(contracts);
                     const provider = serverFunctions._getProvider(rpcServer);
                     for (let i = 0; i < contracts.length; i++) {
                         const contract = contracts[i];
@@ -1696,7 +1699,13 @@ export default {
                             const bytecode = await provider.getCode(contract.address);
                             if (bytecode.length > 0)
                                 properties = { ...properties, bytecode: bytecode };
-                            await this.setTokenProperties(contract.address, properties);
+                            
+                            // Convert BigInt values to strings before sending
+                            const sanitizedProperties = JSON.parse(JSON.stringify(properties, (key, value) => 
+                                typeof value === 'bigint' ? value.toString() : value
+                            ));
+                            
+                            await this.setTokenProperties(contract.address, sanitizedProperties);
                         } catch(error) {
                             console.log(`Error processing contract ${contract.address}`);
                             console.log(error);

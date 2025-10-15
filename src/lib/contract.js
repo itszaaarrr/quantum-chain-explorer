@@ -1,4 +1,4 @@
-import * as ethers from 'ethers';
+import * as ethers from '@armchain-ethersv6/ethers';
 
 import SELECTORS from '../abis/selectors.json';
 import ERC20_ABI from '../abis/erc20.json';
@@ -93,10 +93,10 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
 
         const erc20contract = new ethers.Contract(contractAddress, ERC20_ABI, provider);
 
-        promises.push(erc20contract.decimals());
-        promises.push(erc20contract.symbol());
-        promises.push(erc20contract.name());
-        promises.push(erc20contract.totalSupply());
+        promises.push(erc20contract.decimals().catch(() => null));
+        promises.push(erc20contract.symbol().catch(() => null));
+        promises.push(erc20contract.name().catch(() => null));
+        promises.push(erc20contract.totalSupply().catch(() => null));
 
         await Promise.all(promises).then(res => {
             decimals = res[0];
@@ -130,24 +130,30 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
                 if (isErc721)
                     patterns.push('erc721');
             } catch(error) {
-                console.log(error);
+                console.log('ERC721 interface check failed:', error.message);
+                // Continue without adding erc721 pattern
             }
         }
 
         if (patterns.indexOf('erc721') > -1) {
-            has721Metadata = await contract.has721Metadata();
-            has721Enumerable = await contract.has721Enumerable();
+            try {
+                has721Metadata = await contract.has721Metadata();
+                has721Enumerable = await contract.has721Enumerable();
 
-            const erc721Connector = new ERC721Connector(rpcServer, contractAddress, { metadata: has721Metadata, enumerable: has721Enumerable });
-            symbol = await erc721Connector.symbol();
-            name = await erc721Connector.name();
-            totalSupply = await erc721Connector.totalSupply();
+                const erc721Connector = new ERC721Connector(rpcServer, contractAddress, { metadata: has721Metadata, enumerable: has721Enumerable });
+                symbol = await erc721Connector.symbol().catch(() => null);
+                name = await erc721Connector.name().catch(() => null);
+                totalSupply = await erc721Connector.totalSupply().catch(() => null);
 
-            tokenData = sanitize({
-                symbol: symbol,
-                name: name,
-                totalSupply: totalSupply
-            });
+                tokenData = sanitize({
+                    symbol: symbol,
+                    name: name,
+                    totalSupply: totalSupply
+                });
+            } catch(error) {
+                console.log('ERC721 metadata/enumerable check failed:', error.message);
+                // Continue with basic token data
+            }
         }
 
         return {
@@ -160,14 +166,14 @@ const findPatterns = async (rpcServer, contractAddress, abi) => {
             has721Enumerable: !!has721Enumerable
         };
     } catch(error) {
-        console.log(error);
+        console.log('findPatterns error:', error);
         return {};
     }
 };
 
 const findSelectors = (abi, pattern) => {
     try {
-        const iface = new ethers.utils.Interface(abi);
+        const iface = new ethers.Interface(abi);
 
         for (let i = 0; i < pattern.functions.length; i++) {
             try {

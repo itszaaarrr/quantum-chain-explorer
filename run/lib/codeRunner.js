@@ -1,5 +1,5 @@
 const { NodeVM } = require('vm2');
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 const web3 = require('web3');
 const web3Quorum = require('web3js-quorum');
 
@@ -30,10 +30,10 @@ const transactionFn = (code, transaction, rpcServer) => {
         wasm: false,
         require: {
             external: true,
-            modules: ['ethers', 'web3', 'web3js-quorum'],
+            modules: ['@armchain-ethersv6/ethers', 'web3', 'web3js-quorum'],
             mock: {
                 ethers: {
-                    utils: ethers.utils,
+                    utils: ethers,
                     BigNumber: ethers.BigNumber
                 },
                 web3: web3,
@@ -44,7 +44,7 @@ const transactionFn = (code, transaction, rpcServer) => {
 
     const fn = vm.run(`
         module.exports = async function(transaction, rpcServer) {
-            const ethers = require('ethers');
+            const ethers = require('@armchain-ethersv6/ethers');
             const Web3 = require('web3');
             const Web3Quorum = require('web3js-quorum');
 

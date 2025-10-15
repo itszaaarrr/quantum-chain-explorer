@@ -1,5 +1,12 @@
 <template>
   <div class="overview-tab-content">
+    <!-- Decoded Input Data Card -->
+    <Transaction-Input-Data 
+      v-if="transaction.decodedInputData" 
+      :transaction="transaction" 
+      class="mb-6"
+    />
+
     <!-- Transaction Information Card (without header) -->
     <v-card class="mb-6">
       <v-card-text class="pa-0">
@@ -38,6 +45,16 @@
                 {{ !transaction.receipt ? 'Pending' : txStatus == 'succeeded' ? 'Success' : txStatus == 'failed' ? 'Failed' : 'Unknown' }}
               </v-chip>
               <Method-Details-Chip v-if="transaction.data.length > 2" :transaction="transaction" />
+              <!-- Decoded Method Signature -->
+              <v-chip 
+                v-if="transaction.decodedInputData && transaction.decodedInputData.methodSignature" 
+                color="primary" 
+                variant="outlined" 
+                size="small" 
+                class="ml-2 font-weight-medium"
+              >
+                {{ transaction.decodedInputData.methodSignature }}
+              </v-chip>
               <!-- Error message display - updated to use v-alert -->
               <v-alert
                 v-if="txStatus === 'failed' && (transaction.parsedError || transaction.rawError)"
@@ -84,7 +101,7 @@
               <router-link v-if="transaction.blockNumber" style="text-decoration: none;" :to="'/block/' + transaction.blockNumber">{{ commify(transaction.blockNumber) }}</router-link>
               <span v-else>-</span>
               <span v-if="currentWorkspaceStore.currentBlock && currentWorkspaceStore.currentBlock.number && transaction.blockNumber" class="ml-2 confirmation-text">
-                <v-chip size="small" :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'"class="font-weight-medium mr-2" density="comfortable">
+                <v-chip size="small" :color="theme.global.current.value.dark ? 'grey-lighten-1' : 'grey-darken-2'" class="font-weight-medium mr-2" density="comfortable">
                   {{ commify(currentWorkspaceStore.currentBlock.number - transaction.blockNumber) }} Block Confirmations
                 </v-chip>
               </span>
@@ -379,7 +396,7 @@
                 </div>
               </template>
               <v-list-item-title class="text-body-2 d-flex flex-column flex-sm-row align-center ga-3">
-                {{ $fromWei(ethers.BigNumber.from(transaction.receipt.gasUsed).sub(transaction.receipt.gasUsedForL1), 'wei', ' ') }}
+                {{ $fromWei(BigNumber.sub(BigNumber.from(transaction.receipt.gasUsed), BigNumber.from(transaction.receipt.gasUsedForL1)), 'wei', ' ') }}
                 <v-divider vertical></v-divider>
                 <v-progress-linear height="5" style="width: 75px;" :model-value="percentageL2Gas" color="success" />
                 <span class="font-weight-medium text-success">{{ percentageLabel(percentageL2Gas) }}</span>
@@ -484,7 +501,13 @@
         <!-- Called Function -->
         <template v-if="transaction.to">
           <div class="transaction-function-call">
-            <Transaction-Function-Call :data="transaction.data" :value="transaction.value" :abi="transaction.contract && transaction.contract.abi" :to="transaction.to" />
+            <Transaction-Function-Call 
+              :data="transaction.data" 
+              :value="transaction.value" 
+              :abi="transaction.contract && transaction.contract.abi" 
+              :to="transaction.to"
+              :decodedInputData="transaction.decodedInputData"
+            />
           </div>
         </template>
         <template v-else-if="transaction.receipt && transaction.receipt.contractAddress">
@@ -503,7 +526,7 @@
 
 <script setup>
 import { computed, inject, onErrorCaptured } from 'vue';
-import * as ethers from 'ethers';
+import * as ethers from '@armchain-ethersv6/ethers';
 import { useExplorerStore } from '../stores/explorer';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { getGasPriceFromTransaction } from '../lib/utils';
@@ -516,6 +539,8 @@ import ExpandableText from './ExpandableText.vue';
 import AdBanner from './AdBanner.vue';
 import MethodDetailsChip from './MethodDetailsChip.vue';
 import OrbitBlockStatus from './OrbitBlockStatus.vue';
+import TransactionInputData from './TransactionInputData.vue';
+import { BigNumber, commify } from '../lib/bigNumberShim';
 
 const props = defineProps({
   transaction: {
@@ -541,7 +566,11 @@ const cachedGasPrices = new Map();
 
 const percentageGasUsed = computed(() => {
   if (!props.transaction.receipt || !props.transaction.receipt.gasUsed || !props.transaction.gasLimit) return '0';
-  const number = Number(ethers.BigNumber.from(props.transaction.receipt.gasUsed).mul(100000).div(props.transaction.gasLimit).toNumber() / 1000);
+  const gasUsed = BigNumber.from(props.transaction.receipt.gasUsed);
+  const gasLimit = BigNumber.from(props.transaction.gasLimit);
+  const multiplied = BigNumber.mul(gasUsed, 100000);
+  const divided = BigNumber.div(multiplied, gasLimit);
+  const number = Number(divided) / 1000;
   return number / 1000 < 0.01 ? 0.00999 : (number / 1000).toFixed(2);
 });
 
@@ -553,22 +582,39 @@ const percentageLabel = (value) => {
 
   const percentageL1Gas = computed(() => {
   if (!props.transaction.receipt || !props.transaction.receipt.gasUsed || !props.transaction.receipt.gasUsedForL1) return '0';
-  const number = Number(ethers.BigNumber.from(props.transaction.receipt.gasUsedForL1).mul(100000).div(props.transaction.receipt.gasUsed));
+  const gasUsedForL1 = BigNumber.from(props.transaction.receipt.gasUsedForL1);
+  const gasUsed = BigNumber.from(props.transaction.receipt.gasUsed);
+  const multiplied = BigNumber.mul(gasUsedForL1, 100000);
+  const divided = BigNumber.div(multiplied, gasUsed);
+  const number = Number(divided);
   return props.transaction.receipt.gasUsedForL1 > 0 && number / 1000 < 0.01 ? 0.00999 : (number / 1000).toFixed(2);
 });
 
 const percentageL2Gas = computed(() => {
   if (!props.transaction.receipt || !props.transaction.receipt.gasUsed || !props.transaction.receipt.gasUsedForL1) return '0';
-  const number = Number(ethers.BigNumber.from(props.transaction.receipt.gasUsed).sub(props.transaction.receipt.gasUsedForL1).mul(100000).div(props.transaction.receipt.gasUsed));
+  const gasUsed = BigNumber.from(props.transaction.receipt.gasUsed);
+  const gasUsedForL1 = BigNumber.from(props.transaction.receipt.gasUsedForL1);
+  const gasUsedForL2 = BigNumber.sub(gasUsed, gasUsedForL1);
+  const multiplied = BigNumber.mul(gasUsedForL2, 100000);
+  const divided = BigNumber.div(multiplied, gasUsed);
+  const number = Number(divided);
   return number / 1000 < 0.01 ? 0.00999 : (number / 1000).toFixed(2);
 });
 
 const getPosterFee = () => {
-  return $fromWei(ethers.BigNumber.from(props.transaction.receipt.gasUsedForL1).mul(getGasPriceFromTx(props.transaction)), 'ether', currentWorkspaceStore.chain.token);
+  const gasUsedForL1 = BigNumber.from(props.transaction.receipt.gasUsedForL1);
+  const gasPrice = BigNumber.from(getGasPriceFromTx(props.transaction));
+  const multiplied = BigNumber.mul(gasUsedForL1, gasPrice);
+  return $fromWei(multiplied, 'ether', currentWorkspaceStore.chain.token);
 }
 
 const getNetworkFee = () => {
-  return $fromWei(ethers.BigNumber.from(props.transaction.receipt.gasUsed).sub(props.transaction.receipt.gasUsedForL1).mul(getGasPriceFromTx(props.transaction)), 'ether', currentWorkspaceStore.chain.token);
+  const gasUsed = BigNumber.from(props.transaction.receipt.gasUsed);
+  const gasUsedForL1 = BigNumber.from(props.transaction.receipt.gasUsedForL1);
+  const gasUsedForL2 = BigNumber.sub(gasUsed, gasUsedForL1);
+  const gasPrice = BigNumber.from(getGasPriceFromTx(props.transaction));
+  const multiplied = BigNumber.mul(gasUsedForL2, gasPrice);
+  return $fromWei(multiplied, 'ether', currentWorkspaceStore.chain.token);
 }
 
 // Error handling
@@ -595,8 +641,6 @@ const txStatus = computed(() => {
   return 'unknown';
 });
 
-// Make utilities available to template with optimization
-const commify = ethers.utils.commify;
 
 // Optimize getGasPriceFromTransaction with caching
 const getGasPriceFromTx = (tx) => {

@@ -102,6 +102,28 @@ onMounted(async () => {
         return;
     }
 
+    // Use backend-decoded data if available
+    if (props.log.decodedEventName && props.log.decodedEventArgs) {
+        // Convert object args to array format for compatibility
+        const argsArray = Object.values(props.log.decodedEventArgs || {});
+        const inputsArray = Object.keys(props.log.decodedEventArgs || {}).map((key, index) => ({
+            name: key,
+            type: 'unknown', // We don't have type info from backend yet
+            indexed: false // We don't have indexed info from backend yet
+        }));
+
+        parsedLog.value = {
+            name: props.log.decodedEventName,
+            signature: props.log.decodedEventSignature,
+            args: argsArray,
+            eventFragment: {
+                name: props.log.decodedEventName,
+                inputs: inputsArray
+            }
+        };
+        return;
+    }
+
     if (props.log.contract?.abi) {
         parsedLog.value = decodeLog(props.log, props.log.contract.abi);
     }

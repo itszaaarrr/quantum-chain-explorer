@@ -23,7 +23,7 @@
 </template>
 <script>
 const moment = require('moment');
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 import { useTheme } from 'vuetify';
 import { Line as LineChartGenerator } from 'vue-chartjs';
 import zoomPlugin from 'chartjs-plugin-zoom';
@@ -52,6 +52,7 @@ ChartJS.register(
 );
 
 import { hex2rgba } from '@/lib/utils';
+import { commify } from '../lib/bigNumberShim';
 
 const DATE_FORMAT = 'MM/DD';
 
@@ -200,7 +201,7 @@ export default {
                         callbacks: {
                             title() { return '' },
                             label: (context) => {
-                                const value = context.parsed.y < 1 ? context.parsed.y : ethers.utils.commify(context.parsed.y);
+                                const value = context.parsed.y < 1 ? context.parsed.y : commify(context.parsed.y);
                                 const date = moment(this.xLabels[context.parsed.x]).format(DATE_FORMAT);
                                 if (this.tokenSymbol)
                                     return `${date} - ${value} ${this.tokenSymbol}`;

@@ -19,10 +19,19 @@ module.exports = (sequelize, DataTypes) => {
 
     afterCreate(options) {
       const afterCreateFn = async () => {
-        if (this.baseFeePerGas && this.priorityFeePerGas && this.priorityFeePerGas.length > 0)
-          trigger(`private-cache-block-events;workspace=${this.workspaceId}`, 'new', {
+        if (this.baseFeePerGas && this.priorityFeePerGas && this.priorityFeePerGas.length > 0) {
+          trigger(`private-cache-block-events`, 'new', {
             gasPrice: Number(this.baseFeePerGas) + Number(this.priorityFeePerGas[0]),
           });
+
+          // Also publish to public channel for public workspaces
+          const workspace = await this.getWorkspace();
+          if (workspace && workspace.public) {
+            trigger(`public-cache-block-events`, 'new', {
+              gasPrice: Number(this.baseFeePerGas) + Number(this.priorityFeePerGas[0]),
+            });
+          }
+        }
       };
 
       if (options.transaction)

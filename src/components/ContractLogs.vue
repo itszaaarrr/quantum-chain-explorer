@@ -32,7 +32,45 @@
             </div>
         </template>
         <template v-slot:item.log="{ item }">
-            <Transaction-Event :log="item" :self="true" :short="true" />
+            <!-- Decoded Event Display for Contract Logs -->
+            <div v-if="item.decodedEventName" class="decoded-event-compact">
+                <!-- Event Name -->
+                <div class="event-name mb-2">
+                    <v-chip color="primary" variant="outlined" size="small" class="font-weight-medium">
+                        {{ item.decodedEventName }}
+                    </v-chip>
+                </div>
+                
+                <!-- Event Signature -->
+                <div class="event-signature mb-2">
+                    <div class="text-caption text-grey-darken-1 mb-1">Signature:</div>
+                    <code class="text-caption">{{ item.decodedEventSignature }}</code>
+                </div>
+                
+                <!-- Event Arguments (Compact) -->
+                <div v-if="item.decodedEventArgs && Object.keys(item.decodedEventArgs).length > 0" class="event-args-compact">
+                    <div class="text-caption text-grey-darken-1 mb-1">Args:</div>
+                    <div class="args-compact">
+                        <div 
+                            v-for="(value, key) in item.decodedEventArgs" 
+                            :key="key" 
+                            class="arg-compact mb-1"
+                        >
+                            <span class="arg-name text-primary font-weight-medium">{{ key }}:</span>
+                            <code class="arg-value text-caption ml-1">{{ value }}</code>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Raw Data (if present) -->
+                <div v-if="item.data && item.data !== '0x'" class="raw-data-compact mt-2">
+                    <div class="text-caption text-grey-darken-1 mb-1">Data:</div>
+                    <code class="text-caption">{{ item.data }}</code>
+                </div>
+            </div>
+            
+            <!-- Fallback to original TransactionEvent component -->
+            <TransactionEvent v-else :log="item" :self="true" :short="true" />
         </template>
         <template v-slot:item.timestamp="{ item }">
             <div class="my-2 text-left">
@@ -41,7 +79,7 @@
             </div>
         </template>
         <template v-slot:item.transactionHash="{ item }">
-            <Hash-Link :type="'transaction'" :hash="item.receipt.transactionHash" />
+            <HashLink :type="'transaction'" :hash="item.receipt.transactionHash" />
         </template>
         <template v-slot:item.blockNumber="{ item }">
             <router-link class="text-decoration-none" :to="'/block/' + item.receipt.blockNumber">{{ item.receipt.blockNumber }}</router-link>
@@ -98,6 +136,8 @@ const getContractLogs = ({ page, itemsPerPage, sortBy } = {}) => {
 
     $server.getContractLogs(props.address, currentOptions.value)
         .then(({ data }) => {
+            console.log("logs", data);
+            
             logs.value = data.items;
             const currentPageCount = currentOptions.value.page * data.items.length;
             logCount.value = data.items.length === currentOptions.value.itemsPerPage ? 
@@ -115,6 +155,9 @@ watch(() => props.address, () => {
 });
 
 onMounted(() => {
+    // Initial load
+    getContractLogs(currentOptions.value);
+
     pusherChannelHandler.value = $pusher.onNewContractLog(
         () => getContractLogs(currentOptions.value),
         props.address
@@ -122,8 +165,55 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-    if (pusherChannelHandler.value) {
-        pusherChannelHandler.value();
+    if (pusherChannelHandler.value && pusherChannelHandler.value.unbind) {
+        pusherChannelHandler.value.unbind();
     }
 });
 </script>
+
+<style scoped>
+/* Compact Decoded Event Display Styling */
+.decoded-event-compact .event-name {
+  border-bottom: 1px solid rgba(var(--v-theme-outline), 0.2);
+  padding-bottom: 4px;
+}
+
+.decoded-event-compact .event-signature {
+  padding: 6px;
+  background-color: rgba(var(--v-theme-primary), 0.05);
+  border-radius: 3px;
+  border-left: 2px solid rgb(var(--v-theme-primary));
+}
+
+.decoded-event-compact .arg-compact {
+  padding: 4px 6px;
+  background-color: rgba(var(--v-theme-surface-variant), );
+  border-radius: 3px;
+  border-left: 2px solid rgb(var(--v-theme-primary));
+}
+
+.decoded-event-compact .arg-name {
+  color: rgb(var(--v-theme-primary));
+}
+
+.decoded-event-compact .arg-value {
+  font-family: 'Roboto Mono', monospace;
+  color: rgb(var(--v-theme-on-surface));
+  word-break: break-all;
+}
+
+.decoded-event-compact .raw-data-compact {
+  padding: 4px 6px;
+  background-color: rgba(var(--v-theme-surface-variant), );
+  border-radius: 3px;
+  border-left: 2px solid rgb(var(--v-theme-grey));
+}
+
+.decoded-event-compact code {
+  background-color: rgba(var(--v-theme-surface-variant),);
+  padding: 1px 4px;
+  border-radius: 2px;
+  color: rgb(var(--v-theme-primary));
+  font-family: 'Roboto Mono', monospace;
+}
+</style>

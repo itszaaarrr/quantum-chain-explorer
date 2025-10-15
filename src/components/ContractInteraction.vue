@@ -67,7 +67,7 @@
 </template>
 
 <script>
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 import { sanitize } from '../lib/utils';
 
 import { mapStores } from 'pinia';
@@ -162,7 +162,7 @@ export default {
             return this.senderMode === 'accounts';
         },
         contractInterface() {
-            return this.contract.abi ? new ethers.utils.Interface(this.contract.abi) : null;
+            return this.contract.abi ? new ethers.Interface(this.contract.abi) : null;
         },
         contractReadMethods() {
             if (!this.contractInterface) {

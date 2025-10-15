@@ -28,8 +28,9 @@
 
 <script setup>
 import { computed } from 'vue';
-import { ethers } from 'ethers';
+import { ethers } from '@armchain-ethersv6/ethers';
 import { formatNumber } from '@/lib/utils';
+import { commify } from '../lib/bigNumberShim';
 
 const props = defineProps({
     type: String,
@@ -47,8 +48,6 @@ const props = defineProps({
         default: true
     }
 });
-
-const commify = ethers.utils.commify;
 
 const isValueDefined = computed(() => {
     return props.value !== undefined && props.value !== null;

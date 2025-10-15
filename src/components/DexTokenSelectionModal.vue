@@ -39,7 +39,7 @@
     </v-dialog>
 </template>
 <script>
-const ethers = require('ethers');
+import {BigNumber} from "../lib/bigNumberShim"
 import { useEnvStore } from '@/stores/env';
 
 import { BNtoSignificantDigits } from '@/lib/utils';
@@ -106,8 +106,8 @@ export default {
         orderedTokens() {
             this.refreshOrder;
             return [...this.filteredTokens].sort((a, b) => {
-                const balanceA = ethers.BigNumber.from(this.balances[a.address] || '0');
-                const balanceB = ethers.BigNumber.from(this.balances[b.address] || '0');
+                const balanceA = BigNumber.from(this.balances[a.address] || '0');
+                const balanceB = BigNumber.from(this.balances[b.address] || '0');
 
                 if (balanceA.lt(balanceB))
                     return 1;

@@ -1,5 +1,5 @@
-const { ethers } = require('ethers');
-const iface = new ethers.utils.Interface(require('../lib/abis/orbitSequencerInbox.json'));
+const { ethers } = require('@armchain-ethersv6/ethers');
+const iface = new ethers.Interface(require('../lib/abis/orbitSequencerInbox.json'));
 
 const isOrbitBatchDeliveredLog = (log) => {
     try {

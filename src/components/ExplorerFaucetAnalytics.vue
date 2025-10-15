@@ -21,7 +21,7 @@
 
 <script>
 const moment = require('moment');
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 import { mapStores } from 'pinia';
 import { useExplorerStore } from '../stores/explorer';
 
@@ -69,7 +69,7 @@ export default {
                 .then(({ data }) => {
                     this.charts['tokenVolume'] = {
                         xLabels: data.map(t => t.date),
-                        data: data.map(t => parseFloat(ethers.utils.formatUnits(t.amount)))
+                        data: data.map(t => parseFloat(ethers.formatUnits(t.amount)))
                     };
                 })
                 .catch(console.log);

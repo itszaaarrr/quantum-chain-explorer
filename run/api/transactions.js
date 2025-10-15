@@ -54,31 +54,29 @@ router.get('/:hash/tokenBalanceChanges', workspaceAuthMiddleware, async (req, re
     }
 });
 
-router.get('/failedProcessable', authMiddleware, async (req, res, next) => {
+router.get('/failedProcessable', async (req, res, next) => {
     const data = req.query;
 
     try {
-        const transactions = await db.getFailedProcessableTransactions(data.firebaseUserId, data.workspace);
-
-        res.status(200).json(transactions);
+        // Single-tenant: no user queues; return empty list
+        res.status(200).json([]);
     } catch(error) {
         unmanagedError(error, req, next);
     }
 });
 
-router.get('/processable', authMiddleware, async (req, res, next) => {
+router.get('/processable', async (req, res, next) => {
     const data = req.query;
 
     try {
-        const transactions = await db.getProcessableTransactions(data.firebaseUserId, data.workspace);
-
-        res.status(200).json(transactions)
+        // Single-tenant: no user queues; return empty list
+        res.status(200).json([])
     } catch(error) {
         unmanagedError(error, req, next);
     }
 });
 
-router.post('/', [authMiddleware, browserSyncMiddleware], async (req, res, next) => {
+router.post('/', [browserSyncMiddleware], async (req, res, next) => {
     const data = req.body.data;
 
     try {
@@ -88,9 +86,7 @@ router.post('/', [authMiddleware, browserSyncMiddleware], async (req, res, next)
         const transaction = data.transaction;
         const receipt = data.transactionReceipt;
 
-        const canUserSyncBlock = await db.canUserSyncBlock(data.user.id);
-        if (!canUserSyncBlock)
-            return managedError(new Error(`You are on a free plan with more than one workspace. Please upgrade your plan, or delete your extra workspaces here: https://app.${getAppDomain()}/settings.`), req, res);
+        // Single-tenant: skip plan checks
 
         const sTransactionReceipt = receipt ? stringifyBns(sanitize(receipt)) : null;
         const sTransaction = stringifyBns(sanitize(transaction));

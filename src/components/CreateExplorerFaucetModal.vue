@@ -49,7 +49,7 @@
     </v-dialog>
     </template>
 <script>
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 
 export default {
     name: 'CreateExplorerFaucetModal',
@@ -99,7 +99,7 @@ export default {
     },
     computed: {
         formattedAmount() {
-            return ethers.utils.parseUnits(this.amount.toString(), 'ether').toString();
+            return ethers.parseUnits(this.amount.toString(), 'ether').toString();
         }
     }
 }

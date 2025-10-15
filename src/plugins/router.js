@@ -35,33 +35,9 @@ import OrbitWithdrawals from '@/components/OrbitWithdrawals.vue'
 import OrbitWithdrawal from '@/components/OrbitWithdrawal.vue'
 import OrbitDeposits from '@/components/OrbitDeposits.vue'
 
-import { useEnvStore } from '../stores/env';
-
-const isLoggedIn = () => {
-    return localStorage.getItem('apiToken') !== null;
-};
-
-const redirectIfLoggedIn = function (to, from, next) {
-    next();
-    // if (isLoggedIn() || !envStore.isOnMainDomain) {
-    //     if (to.path == '/auth')
-    //         next({ path: to.query.path || '/transactions', query: to.query });
-    //     else
-    //         next(to || { path: '/transactions', query: to.query });
-    // } else
-    //     next();
-};
-
-const redirectIfLoggedOut = function (to, from, next) {
-    const envStore = useEnvStore();
-
-    if (to.hash && to.hash.startsWith('#'))
-        to.query.tab = to.hash.split('#')[1];
-    if (isLoggedIn() || !envStore.isOnMainDomain)
-        next();
-    else
-        next({ path: '/auth', query: to.query });
-};
+// Single-tenant: no auth gating
+const redirectIfLoggedIn = (to, from, next) => next();
+const redirectIfLoggedOut = (to, from, next) => next();
 
 /**
  * Etherscan routes for compatibility
@@ -82,7 +58,7 @@ const ESRoutes = [
 ]
 
 const routes = [
-    { path: '/auth', component: Auth, beforeEnter: redirectIfLoggedIn },
+    // { path: '/auth', component: Auth, beforeEnter: redirectIfLoggedIn },
     { path: '/accounts', component: AccountList, beforeEnter: redirectIfLoggedOut },
     { path: '/blocks', component: Blocks, beforeEnter: redirectIfLoggedOut },
     { path: '/overview', component: Overview, beforeEnter: redirectIfLoggedOut },

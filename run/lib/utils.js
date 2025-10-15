@@ -1,4 +1,5 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
+const BigNumber = require('./bigNumberShim');
 
 const DEFAULT_PROMISE_TIMEOUT = 10 * 1000;
 
@@ -13,8 +14,8 @@ const sleep = (ms) => {
 
 const validateBNString = (str) => {
     try {
-        const bn = ethers.BigNumber.from(str);
-        return bn.gt(0) && !!ethers.utils.formatUnits(str, 'ether');
+        const bn = BigNumber.from(str);
+        return bn.gt(0) && !!ethers.formatUnits(str, 'ether');
     } catch(error) {
         return false;
     }
@@ -204,8 +205,8 @@ const _sanitize = (obj, numberization = true) => {
                     return [_, v.toLowerCase()];
                 else if (typeof v == 'string' && numberization && numberize.indexOf(_) > -1 && v.startsWith('0x'))
                     return [_, parseInt(v, 16)];
-                else if (typeof v == 'object' && numberization && numberize.indexOf(_) > -1 && ethers.BigNumber.isBigNumber(v))
-                    return [_, ethers.BigNumber.from(v).toString()];
+                else if (typeof v == 'object' && numberization && numberize.indexOf(_) > -1 && BigNumber.isBigNumber(v))
+                    return [_, BigNumber.from(v).toString()];
                 else
                     return [_, v];
             })
@@ -215,8 +216,8 @@ const _sanitize = (obj, numberization = true) => {
 const stringify = (obj) => {
     if (!obj)
         return null;
-    if (ethers.BigNumber.isBigNumber(obj) || isStringifiedBN(obj))
-        return ethers.BigNumber.from(obj).toString();
+    if (BigNumber.isBigNumber(obj) || isStringifiedBN(obj))
+        return BigNumber.from(obj).toString();
     else if (typeof obj.toString == 'function')
         return obj.toString();
     else
@@ -226,8 +227,8 @@ const stringify = (obj) => {
 const _stringifyBns = (obj) => {
     var res = {}
     for (const key in obj) {
-        if (ethers.BigNumber.isBigNumber(obj[key]) || isStringifiedBN(obj[key])) {
-            res[key] = ethers.BigNumber.from(obj[key]).toString();
+        if (BigNumber.isBigNumber(obj[key]) || isStringifiedBN(obj[key])) {
+            res[key] = BigNumber.from(obj[key]).toString();
         }
         else if (typeof obj[key] !== 'function') {
             res[key] = obj[key];

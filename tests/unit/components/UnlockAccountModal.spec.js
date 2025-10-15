@@ -1,4 +1,4 @@
-import * as ethers from 'ethers';
+import * as ethers from '@armchain-ethersv6/ethers';
 
 import UnlockAccountModal from '@/components/UnlockAccountModal.vue';
 

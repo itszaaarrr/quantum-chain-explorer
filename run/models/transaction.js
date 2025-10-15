@@ -3,7 +3,7 @@ const {
   Model,
   Sequelize
 } = require('sequelize');
-const ethers = require('ethers');
+const BigNumber = require('../lib/bigNumberShim');
 const Op = Sequelize.Op
 const { sanitize, stringifyBns, processRawRpcObject, eToNumber } = require('../lib/utils');
 const { trigger } = require('../lib/pusher');
@@ -208,11 +208,54 @@ module.exports = (sequelize, DataTypes) => {
                 return 'Receipt already exists';
 
             const processedLogs = [];
+            
             for (let i = 0; i < receipt.logs.length; i++) {
                 const log = processRawRpcObject(
                     receipt.logs[i],
                     Object.keys(sequelize.models.TransactionLog.rawAttributes)
                 );
+
+                // Attempt to decode with known ABIs (verified contracts)
+                let decodedEventName = null;
+                let decodedEventSignature = null;
+                let decodedEventArgs = null;
+                try {
+                    const contract = await sequelize.models.Contract.findOne({ where: { workspaceId: this.workspaceId, address: log.address?.toLowerCase() } });
+                    if (contract && contract.abi && Array.isArray(contract.abi) && contract.abi.length > 0) {
+                        const { decodeLog } = require('../lib/abi');
+                        const decoded = decodeLog({ ...log, address: log.address?.toLowerCase() }, contract.abi);
+                        if (decoded) {
+                            console.log("decoding receipts succeeded", decoded);
+                            decodedEventName = decoded.name || null;
+                            decodedEventSignature = decoded.signature || null;
+                            // Convert BigNumber-like values to strings
+                            const argsObj = {};
+                            const normalizeArg = (val) => {
+                                try {
+                                    if (typeof val === 'bigint') return val.toString();
+                                    if (Array.isArray(val)) return val.map((v) => normalizeArg(v));
+                                    if (val && typeof val === 'object') {
+                                        if ('toString' in val && typeof val.toString === 'function' && val.toString !== Object.prototype.toString)
+                                            return val.toString();
+                                    }
+                                } catch(_) {}
+                                return val;
+                            };
+                            if (decoded.args && typeof decoded.args === 'object') {
+                                for (const [k, v] of Object.entries(decoded.args)) {
+                                    try {
+                                        argsObj[k] = normalizeArg(v);
+                                    } catch(_) {
+                                        argsObj[k] = v;
+                                    }
+                                }
+                            }
+                            decodedEventArgs = argsObj;
+                        }
+                    }
+                } catch(err) {
+                    console.log("decoding receipts failed", err);
+                }
 
                 processedLogs.push(sanitize({
                     transactionReceiptId: storedReceipt.id,
@@ -225,6 +268,9 @@ module.exports = (sequelize, DataTypes) => {
                     topics: log.topics,
                     transactionHash: log.transactionHash,
                     transactionIndex: log.transactionIndex,
+                    decodedEventName,
+                    decodedEventSignature,
+                    decodedEventArgs,
                     raw: log.raw
                 }));
             }
@@ -438,15 +484,15 @@ module.exports = (sequelize, DataTypes) => {
             let toValidator;
             if (this.type && this.type == 2) {
                 // Use BigNumber for (effectiveGasPrice - baseFeePerGas) * gasUsed
-                const effectiveGasPrice = ethers.BigNumber.from(String(receipt.effectiveGasPrice));
-                const baseFeePerGas = ethers.BigNumber.from(String(block.baseFeePerGas || 0));
-                const gasUsed = ethers.BigNumber.from(String(receipt.gasUsed));
-                toValidator = effectiveGasPrice.sub(baseFeePerGas).mul(gasUsed);
+                const effectiveGasPrice = BigNumber.from(String(receipt.effectiveGasPrice));
+                const baseFeePerGas = BigNumber.from(String(block.baseFeePerGas || 0));
+                const gasUsed = BigNumber.from(String(receipt.gasUsed));
+                toValidator = BigNumber.mul(BigNumber.sub(effectiveGasPrice, baseFeePerGas), gasUsed);
             } else {
                 // Use BigNumber for gasPrice * gasUsed
-                const gasPrice = ethers.BigNumber.from(String(this.gasPrice));
-                const gasUsed = ethers.BigNumber.from(String(receipt.gasUsed));
-                toValidator = gasPrice.mul(gasUsed);
+                const gasPrice = BigNumber.from(String(this.gasPrice));
+                const gasUsed = BigNumber.from(String(receipt.gasUsed));
+                toValidator = BigNumber.mul(gasPrice, gasUsed);
             }
 
             tokenTransfers.push(sanitize({
@@ -455,7 +501,7 @@ module.exports = (sequelize, DataTypes) => {
                 workspaceId: this.workspaceId,
                 src: this.from,
                 dst: block.miner,
-                amount: toValidator.toString(),
+                amount: BigNumber.toString(toValidator),
                 token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
                 tokenId: null,
                 isReward: true
@@ -463,8 +509,8 @@ module.exports = (sequelize, DataTypes) => {
 
             if (this.value) {
                 // Use BigNumber for value comparison
-                const valueBN = ethers.BigNumber.from(eToNumber(String(this.value)));
-                if (valueBN.gt(ethers.constants.Zero)) {
+                const valueBN = BigNumber.from(eToNumber(String(this.value)));
+                if (BigNumber.gt(valueBN, 0n)) {
                     let dstAddress = this.to;
                     // If contract creation (to is null), use receipt.contractAddress
                     if (!dstAddress && receipt.contractAddress) {
@@ -476,7 +522,7 @@ module.exports = (sequelize, DataTypes) => {
                         workspaceId: this.workspaceId,
                         src: this.from,
                         dst: dstAddress,
-                        amount: valueBN.toString(),
+                        amount: BigNumber.toString(valueBN),
                         token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
                         tokenId: null,
                         isReward: false
@@ -492,8 +538,15 @@ module.exports = (sequelize, DataTypes) => {
                     transaction
                 });
 
-                for (let i = 0; i < storedTokenTransfers.length; i++)
-                    trigger(`private-contractLog;workspace=${this.workspaceId};contract=${tokenTransfers[i].address}`, 'new', null);
+                for (let i = 0; i < storedTokenTransfers.length; i++) {
+                    trigger(`private-contractLog;contract=${tokenTransfers[i].address}`, 'new', null);
+                    
+                    // Also publish to public channel for public workspaces
+                    const workspace = await this.getWorkspace();
+                    if (workspace && workspace.public) {
+                        trigger(`public-contractLog;contract=${tokenTransfers[i].address}`, 'new', null);
+                    }
+                }
 
                 for (let i = 0; i < storedTokenTransfers.length; i++) {
                     const tokenTransfer = storedTokenTransfers[i];
@@ -646,11 +699,20 @@ module.exports = (sequelize, DataTypes) => {
             to: this.to
         };
 
-        trigger(`private-transactions;workspace=${this.workspaceId}`, 'new', data);
+        trigger(`private-transactions`, 'new', data);
         if (this.to)
-            trigger(`private-transactions;workspace=${this.workspaceId};address=${this.to}`, 'new', data);
+            trigger(`private-transactions;address=${this.to}`, 'new', data);
         
-        return trigger(`private-transactions;workspace=${this.workspaceId};address=${this.from}`, 'new', data);
+        // Also publish to public channels for public workspaces
+        const workspace = await this.getWorkspace();
+        if (workspace && workspace.public) {
+            trigger(`public-transactions`, 'new', data);
+            if (this.to)
+                trigger(`public-transactions;address=${this.to}`, 'new', data);
+            trigger(`public-transactions;address=${this.from}`, 'new', data);
+        }
+        
+        return trigger(`private-transactions;address=${this.from}`, 'new', data);
     };
 
     safeCreateTransactionTrace(steps) {
@@ -675,15 +737,15 @@ module.exports = (sequelize, DataTypes) => {
             for (const step of augmentedSteps) {
                 // Use BigNumber for value comparison
                 if (step.value) {
-                    const valueBN = ethers.BigNumber.from(eToNumber(String(step.value)));
-                    if (valueBN.gt(ethers.constants.Zero)) {
+                    const valueBN = BigNumber.from(eToNumber(String(step.value)));
+                    if (BigNumber.gt(valueBN, 0n)) {
                         tokenTransfers.push(sanitize({
                             transactionId: this.id,
                             transactionLogId: null,
                             workspaceId: this.workspaceId,
                             src: step.parentAddress,
                             dst: step.address,
-                            amount: valueBN.toString(),
+                            amount: BigNumber.toString(valueBN),
                             token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
                             tokenId: null,
                             isReward: false
@@ -737,6 +799,45 @@ module.exports = (sequelize, DataTypes) => {
 
     async afterCreate(options) {
         const afterCommitFn = async () => {
+            try {
+                // If method details missing, try to populate from contract ABI
+                if (!this.methodName && this.data && this.data.length > 10) {
+                    const contract = await this.getContract();
+                    console.log("tx contract found:", contract ? "yes" : "no", contract?.abi ? "with ABI" : "no ABI");
+                    if (contract && contract.abi && Array.isArray(contract.abi) && contract.abi.length > 0) {
+                        const { getTransactionMethodDetails, getDecodedInputData } = require('../lib/abi');
+                        const details = getTransactionMethodDetails({ data: this.data }, contract.abi);
+                        console.log("tx method decoding details", details);
+                        if (details && (details.name || details.signature)) {
+                            await this.updateMethodDetails(details);
+                        }
+                        
+                        // Also populate decoded input data if missing
+                        if (!this.decodedInputData) {
+                            const decodedInputData = getDecodedInputData({ data: this.data }, contract.abi);
+                            if (decodedInputData) {
+                                console.log("tx decoded data", decodedInputData);
+                                try {
+                                    await this.update({ decodedInputData });
+                                } catch(updateErr) {
+                                    console.log("Failed to update decodedInputData:", updateErr.message);
+                                    // Try to sanitize the data and update again
+                                    const sanitizedData = JSON.parse(JSON.stringify(decodedInputData, (key, value) => {
+                                        if (typeof value === 'bigint') return value.toString();
+                                        return value;
+                                    }));
+                                    await this.update({ decodedInputData: sanitizedData });
+                                }
+                            }
+                        }
+                    } else {
+                        console.log("No contract ABI found for tx", this.hash, "to", this.to);
+                    }
+                }
+            } catch(err) {
+                console.log("tx method decoding failed", err);
+                
+            }
             return this.triggerEvents();
         };
 
@@ -870,6 +971,7 @@ module.exports = (sequelize, DataTypes) => {
             return this.getDataValue('accessList') || this.getDataValue('raw.accessList');
         }
     },
+    decodedInputData: DataTypes.JSON,
     yParity: {
         type: DataTypes.BOOLEAN,
         get() {

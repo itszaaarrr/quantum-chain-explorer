@@ -128,8 +128,8 @@ const sendWithMetamask = async () => {
             functionName: props.method.name,
             args: Object.values(processedParams.value),
             chainId: parseInt(currentWorkspaceStore.networkId),
-            gas: currentWorkspaceStore.gasLimit ? BigInt(currentWorkspaceStore.gasLimit) : undefined,
-            gasPrice: currentWorkspaceStore.gasPrice ? BigInt(currentWorkspaceStore.gasPrice) : undefined,
+            gas: undefined,
+            gasPrice: undefined,
             value: parseEther(valueInEth.value.toString()),
             connector: walletStore.wagmiConnector,
             account: walletStore.connectedAddress

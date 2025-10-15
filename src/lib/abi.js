@@ -1,4 +1,4 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 
 const SELECTORS = require('../abis/selectors.json');
 const abis = {
@@ -30,7 +30,7 @@ export const findAbiForFunction = (signature) => {
 };
 
 export const decodeLog = (log, abi) => {
-    const ethersInterface = new ethers.utils.Interface(abi);
+    const ethersInterface = new ethers.Interface(abi);
     let decodedLog;
     try {
         decodedLog = ethersInterface.parseLog(log);
@@ -40,7 +40,7 @@ export const decodeLog = (log, abi) => {
             try {
                 const eventTopic = ethersInterface.getEventTopic(event)
                 const fragment = ethersInterface.getEvent(eventTopic);
-                decodedLog = new ethers.utils.LogDescription({
+                decodedLog = new ethers.LogDescription({
                     eventFragment: fragment,
                     name: fragment.name,
                     signature: fragment.format(),

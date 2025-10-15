@@ -2,8 +2,7 @@
 const {
   Model
 } = require('sequelize');
-const ethers = require('ethers');
-const BigNumber = ethers.BigNumber;
+const BigNumber = require('../lib/bigNumberShim');
 const { trigger } = require('../lib/pusher');
 const { enqueue } = require('../lib/queue');
 
@@ -29,16 +28,16 @@ module.exports = (sequelize, DataTypes) => {
     async insertAnalyticEvent(sequelizeTransaction) {
         const transaction = await this.getTransaction();
         const gasPrice = this.effectiveGasPrice || this.raw.gasPrice || transaction.gasPrice;
-        const transactionFee = BigNumber.from(this.gasUsed.toString()).mul(BigNumber.from(gasPrice.toString()));
+        const transactionFee = BigNumber.mul(BigNumber.from(String(this.gasUsed)), BigNumber.from(String(gasPrice)));
 
         return sequelize.models.TransactionEvent.create({
             workspaceId: this.workspaceId,
             transactionId: transaction.id,
             blockNumber: this.blockNumber,
             timestamp: transaction.timestamp,
-            transactionFee: transactionFee.toString(),
-            gasPrice: BigNumber.from(gasPrice).toString(),
-            gasUsed: BigNumber.from(this.gasUsed).toString(),
+            transactionFee: BigNumber.toString(transactionFee),
+            gasPrice: BigNumber.toString(BigNumber.from(String(gasPrice))),
+            gasUsed: BigNumber.toString(BigNumber.from(String(this.gasUsed))),
             from: this.from,
             to: this.to
         }, { transaction: sequelizeTransaction });
@@ -59,7 +58,12 @@ module.exports = (sequelize, DataTypes) => {
         const afterCommitFn = async () => {
             if (this.status == 0) {
                 await enqueue('processTransactionError', `processTransactionError-${this.workspaceId}-${this.transactionHash}`, { transactionId: this.transactionId }, 1);
-                trigger(`private-failedTransactions;workspace=${this.workspaceId}`, 'new', this.toJSON());
+                trigger(`private-failedTransactions`, 'new', this.toJSON());
+                
+                // Also publish to public channel for public workspaces
+                if (transaction.workspace.public) {
+                    trigger(`public-failedTransactions`, 'new', this.toJSON());
+                }
             }
 
             return transaction.triggerEvents();

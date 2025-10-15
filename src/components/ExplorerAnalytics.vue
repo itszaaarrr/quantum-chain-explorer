@@ -65,7 +65,8 @@
 
 <script>
 const moment = require('moment');
-const ethers = require('ethers');
+import * as ethers from '@armchain-ethersv6/ethers';
+import { BigNumber } from '../lib/bigNumberShim';
 import { useTheme } from 'vuetify';
 import { formatGwei, formatEther } from 'viem';
 import { mapStores } from 'pinia';
@@ -250,7 +251,7 @@ export default {
                 .then(({ data }) => {
                     this.charts['averageGasPrice'] = {
                         xLabels: data.map(t => t.date),
-                        data: data.map(t => parseFloat(ethers.utils.formatUnits(ethers.BigNumber.from(t.avg), 'gwei')))
+                        data: data.map(t => parseFloat(ethers.formatUnits(BigNumber.from(t.avg), 'gwei')))
                     };
                 })
                 .catch(console.log);
@@ -260,7 +261,7 @@ export default {
                 .then(({ data }) => {
                     this.charts['averageTransactionFee'] = {
                         xLabels: data.map(t => t.date),
-                        data: data.map(t => parseFloat(ethers.utils.formatUnits(ethers.BigNumber.from(t.avg), 'ether')))
+                        data: data.map(t => parseFloat(ethers.formatUnits(BigNumber.from(t.avg), 'ether')))
                     };
                 })
                 .catch(console.log);

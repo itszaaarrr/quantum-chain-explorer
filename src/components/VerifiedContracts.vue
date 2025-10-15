@@ -34,28 +34,28 @@
                         { value: 100, title: '100' }
                     ]"
                     @update:options="loadItems">
-                    <template v-slot:footer.page-text>
+                    <template #footer.page-text>
                     </template>
-                    <template v-slot:item.version="{ item }">
+                    <template #item.version="{ item }">
                         {{ extractVersion(item.verification.compilerVersion) }}
                     </template>
-                    <template v-slot:item.address="{ item }">
+                    <template #item.address="{ item }">
                         <Hash-Link type="address" :hash="item.address" />
                     </template>
-                    <template v-slot:item.settings="{ item }">
+                    <template #item.settings="{ item }">
                         <v-icon size="small" v-tooltip="'Optimization Enabled'" v-if="item.verification.runs > 0" icon="mdi-lightning-bolt" class="mr-2" />
                         <v-tooltip v-if="item.verification.constructorArguments">
-                            <template v-slot:activator="{ props }">
+                            <template #activator="{ props }">
                                 <v-icon v-bind="props" size="small" v-if="item.verification.constructorArguments" icon="mdi-wrench" />
                             </template>
                             <span style="white-space: pre">{{ getConstructorTooltip(item) }}</span>
                         </v-tooltip>
                     </template>
-                    <template v-slot:item.verifiedAt="{ item }">
+                    <template #item.verifiedAt="{ item }">
                         {{ $dt.shortDate(item.verification.createdAt) }}<br>
                         <small class="text-caption text-medium-emphasis">{{ $dt.fromNow(item.verification.createdAt) }}</small>
                     </template>
-                    <template v-slot:item.patterns="{ item }">
+                    <template #item.patterns="{ item }">
                         <v-chip
                             v-for="pattern in item.patterns"
                             color="success"
@@ -73,7 +73,7 @@
 
 <script setup>
 import { ref, inject, onMounted } from 'vue'
-import { ethers } from 'ethers'
+import * as ethers from '@armchain-ethersv6/ethers'
 import { formatContractPattern } from '@/lib/utils'
 import HashLink from './HashLink.vue'
 import StatNumber from './StatNumber.vue'
@@ -112,28 +112,38 @@ const extractVersion = (version) => {
 }
 
 const getConstructorTooltip = (item) => {
-    const iface = new ethers.utils.Interface(item.abi);
-    const constructorInputs = JSON.parse(iface.deploy.format(ethers.utils.FormatTypes.json)).inputs;
+    const iface = new ethers.Interface(item.abi);
+    const constructorInputs = iface.deploy.inputs;
 
     /*
         This won't handle well tuples in tuples, but hopefully it'll be good enough for now.
         I'd say that I'll improve later, but we all know it's probably never going to happen
     */
-    const decodedInputs = ethers.utils.defaultAbiCoder.decode(iface.deploy.inputs.map(i => {
-        if (i.type == 'tuple')
-            return `tuple(${i.components.map(c => c.type).join(',')})`;
-        else
-            return i.type;
-    }), `0x${item.verification.constructorArguments}`);
+    try {
+        // Ensure constructor arguments have proper 0x prefix
+        const constructorArgs = item.verification.constructorArguments.startsWith('0x') 
+            ? item.verification.constructorArguments 
+            : `0x${item.verification.constructorArguments}`;
+        
+        const decodedInputs = ethers.AbiCoder.defaultAbiCoder().decode(iface.deploy.inputs.map(i => {
+            if (i.type == 'tuple')
+                return `tuple(${i.components.map(c => c.type).join(',')})`;
+            else
+                return i.type;
+        }), constructorArgs);
     
-    const decoded = [];
-    for (let i = 0; i < decodedInputs.length; i++) {
-        decoded.push({
-            ...constructorInputs[i],
-            value: decodedInputs[i]
-        });
+        const decoded = [];
+        for (let i = 0; i < decodedInputs.length; i++) {
+            decoded.push({
+                ...constructorInputs[i],
+                value: decodedInputs[i]
+            });
+        }
+        return decoded.map(i => `${i.type} ${i.name}: ${i.value}`).join('\n')
+    } catch (error) {
+        console.error('Failed to decode constructor arguments:', error);
+        return 'Failed to decode constructor arguments';
     }
-    return decoded.map(i => `${i.type} ${i.name}: ${i.value}`).join('\n')
 }
 
 onMounted(() => {

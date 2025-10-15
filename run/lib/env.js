@@ -27,8 +27,10 @@ module.exports = {
     getSoketiDefaultAppSecret: () => process.env.SOKETI_DEFAULT_APP_SECRET,
     getSoketiHost: () => process.env.SOKETI_HOST,
     getSoketiPort: () => process.env.SOKETI_PORT,
-    getSoketiScheme: () => process.env.SOKETI_SCHEME,
-    getSoketiUseTLS: () => process.env.SOKETI_USE_TLS,
+    // Default scheme based on TLS flag when not explicitly provided
+    getSoketiScheme: () => process.env.SOKETI_SCHEME || ((['1','true','yes','on'].includes(String(process.env.SOKETI_USE_TLS||'').toLowerCase())) ? 'https' : 'http'),
+    // Coerce to boolean
+    getSoketiUseTLS: () => ['1','true','yes','on'].includes(String(process.env.SOKETI_USE_TLS||'').toLowerCase()),
     getDiscordFeedbackChannelWebhook: () => process.env.DISCORD_FEEDBACK_CHANNEL_WEBHOOK,
     getMaxV2DexPairsForTrial: () => process.env.MAX_V2_DEX_PAIRS_FOR_TRIAL || 20,
     getSentryDsn: () => process.env.SENTRY_DSN,
@@ -67,5 +69,15 @@ module.exports = {
     getMailjetPublicKey: () => process.env.MAILJET_PUBLIC_KEY,
     getMailjetPrivateKey: () => process.env.MAILJET_PRIVATE_KEY,
     getMailjetSender: () => process.env.MAILJET_SENDER,
-    getEnv: (env) => process.env[env]
+    getEnv: (env) => process.env[env],
+    getPusherAppId: () => process.env.PUSHER_APP_ID || '',
+    getPusherAppKey: () => process.env.PUSHER_APP_KEY || '',
+    getPusherAppSecret: () => process.env.PUSHER_APP_SECRET || '',
+    getPusherAppCluster: () => process.env.PUSHER_APP_CLUSTER || '',
+    // Single-tenant bootstrap
+    singleTenantName: () => process.env.SINGLE_TENANT_NAME,
+    singleTenantRpc: () => process.env.SINGLE_TENANT_RPC,
+    singleTenantPublic: () => ['1','true','yes'].includes(String(process.env.SINGLE_TENANT_PUBLIC||'').toLowerCase()),
+    singleTenantDomain: () => process.env.SINGLE_TENANT_DOMAIN || 'localhost:8080',
+    singleTenantChainId: () => process.env.SINGLE_TENANT_CHAIN_ID || 3
 };

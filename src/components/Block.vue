@@ -54,7 +54,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount, inject } from 'vue';
 import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
-import { utils } from 'ethers';
+import { commify } from '../lib/bigNumberShim';
 import { useTheme } from 'vuetify';
 import { getBestContrastingColor } from '../lib/utils';
 import BlockOverview from './BlockOverview.vue';
@@ -80,9 +80,6 @@ const block = ref(null);
 const pusherChannelHandler = ref(null);
 const loading = ref(true);
 const selectedTab = ref('overview');
-
-// Methods
-const commify = utils.commify;
 
 const theme = useTheme();
 

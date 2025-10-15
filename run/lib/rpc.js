@@ -1,4 +1,5 @@
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
+const BigNumber = require('./bigNumberShim');
 const { Token, CurrencyAmount, TradeType, Percent } = require('@uniswap/sdk-core');
 const { Pair, Trade, Route } = require('@uniswap/v2-sdk');
 const { parseTrace, processTrace } = require('./trace');
@@ -9,11 +10,9 @@ const abiChecker = require('../lib/contract');
 
 const ERC721_ABI = require('./abis/erc721.json');
 const ERC20_ABI = require('./abis/erc20.json');
-const IUniswapV2Router02 = require('./abis/IUniswapV2Router02.json');
-const IUniswapV2Factory = require('./abis/IUniswapV2Factory.json');
-const IUniswapV2Pair = require('./abis/IUniswapV2Pair.json');
-const ERC1155_ABI = require('./abis/erc1155.json');
+const IUniswapV2Router02_ABI = require('./abis/IUniswapV2Router02.json');
 const ERC721_ENUMERABLE_ABI = require('./abis/erc721Enumerable.json');
+const ERC1155_ABI = require('./abis/erc1155.json');
 const ERC721_METADATA_ABI = require('./abis/erc721Metadata.json');
 const ALL_ABIS = ERC721_ABI.concat(ERC20_ABI, ERC721_ENUMERABLE_ABI, ERC721_METADATA_ABI, ERC1155_ABI);
 
@@ -21,14 +20,14 @@ const getNativeBalanceChange = async (address, blockNumber, rpcServer) => {
     const provider = new ProviderConnector(rpcServer);
     
     try {
-        const currentBalance = blockNumber > 0 ? await provider.getBalance(address, blockNumber) : ethers.BigNumber.from('0');
-        const previousBalance = blockNumber > 1 ? await provider.getBalance(address, blockNumber - 1) : ethers.BigNumber.from('0');
+        const currentBalance = blockNumber > 0 ? await provider.getBalance(address, blockNumber) : BigNumber.from('0');
+        const previousBalance = blockNumber > 1 ? await provider.getBalance(address, blockNumber - 1) : BigNumber.from('0');
 
         return {
             address: address,
-            currentBalance: currentBalance.toString(),
-            previousBalance: previousBalance.toString(),
-            diff: currentBalance.sub(previousBalance).toString()
+            currentBalance: BigNumber.toString(currentBalance),
+            previousBalance: BigNumber.toString(previousBalance),
+            diff: BigNumber.toString(BigNumber.sub(currentBalance, previousBalance))
         };
     } catch (error) {
         logger.error('Error getting native balance change', { 
@@ -42,8 +41,8 @@ const getNativeBalanceChange = async (address, blockNumber, rpcServer) => {
 }
 
 const getBalanceChange = async (address, token, blockNumber, rpcServer) => {
-    let currentBalance = ethers.BigNumber.from('0');
-    let previousBalance = ethers.BigNumber.from('0');
+    let currentBalance = BigNumber.from('0');
+    let previousBalance = BigNumber.from('0');
     const abi = ['function balanceOf(address owner) view returns (uint256)'];
     const contract = new ContractConnector(rpcServer, token, abi);
 
@@ -55,10 +54,10 @@ const getBalanceChange = async (address, token, blockNumber, rpcServer) => {
 
         const res = await contract.callReadMethod('balanceOf(address)', { 0: address }, options);
 
-        if (ethers.BigNumber.isBigNumber(res[0]))
+        if (BigNumber.isBigNumber(res[0]))
             currentBalance = res[0];
         else if (res.startsWith && res.startsWith('call revert exception'))
-            currentBalance = ethers.BigNumber.from('0');
+            currentBalance = BigNumber.from('0');
         else
             throw new Error(res);
     } catch(error) {
@@ -81,10 +80,10 @@ const getBalanceChange = async (address, token, blockNumber, rpcServer) => {
 
             const res = await contract.callReadMethod('balanceOf(address)', { 0: address }, options);
 
-            if (ethers.BigNumber.isBigNumber(res[0]))
+            if (BigNumber.isBigNumber(res[0]))
                 previousBalance = res[0];
             else if (res.startsWith && res.startsWith('call revert exception'))
-                previousBalance = ethers.BigNumber.from('0');
+                previousBalance = BigNumber.from('0');
             else
                 throw new Error(res);
         } catch(error) {
@@ -101,9 +100,9 @@ const getBalanceChange = async (address, token, blockNumber, rpcServer) => {
 
     return {
         address: address,
-        currentBalance: currentBalance.toString(),
-        previousBalance: previousBalance.toString(),
-        diff: currentBalance.sub(previousBalance).toString()
+        currentBalance: BigNumber.toString(currentBalance),
+        previousBalance: BigNumber.toString(previousBalance),
+        diff: BigNumber.toString(BigNumber.sub(currentBalance, previousBalance))
     };
 }
 
@@ -117,10 +116,10 @@ const getProvider = function(url) {
 
     let provider;
     if (rpcServer.protocol == 'http:' || rpcServer.protocol == 'https:') {
-        provider = ethers.providers.JsonRpcProvider;
+        provider = ethers.JsonRpcProvider;
     }
     else if (rpcServer.protocol == 'ws:' || rpcServer.protocol == 'wss:') {
-        provider = ethers.providers.WebSocketProvider;
+        provider = ethers.WebSocketProvider;
     }
 
     let authenticatedUrl = url;
@@ -186,7 +185,7 @@ class WalletConnector {
     }
 
     send(to, value) {
-        return this.wallet.sendTransaction({ to, value: ethers.BigNumber.from(value) });
+        return this.wallet.sendTransaction({ to, value: BigNumber.from(value) });
     }
 }
 
@@ -223,7 +222,7 @@ class ProviderConnector {
 
     async fetchBlockWithTransactions(blockNumber) {
         try {
-            return await withTimeout(this.provider.getBlockWithTransactions(blockNumber));
+            return await withTimeout(this.provider.getBlock(blockNumber, true));
         } catch(error) {
             return await this.fetchRawBlockWithTransaction(blockNumber);
         }
@@ -233,6 +232,7 @@ class ProviderConnector {
         await this.checkRateLimit();
 
         const rawTransaction = await withTimeout(this.provider.send('eth_getTransactionReceipt', [transactionHash]));
+        console.log("rawTransaction", rawTransaction);
         return sanitize(rawTransaction);
     }
 
@@ -290,7 +290,7 @@ class Tracer {
             input: step.input,
             returnData: step.output,
             depth: depth,
-            contractHashedBytecode: bytecode != '0x' ? ethers.utils.keccak256(bytecode) : null
+            contractHashedBytecode: bytecode != '0x' ? ethers.keccak256(bytecode) : null
         }))
         if (step.calls) {
             for (const call of step.calls) {
@@ -475,7 +475,7 @@ class ContractConnector {
     async totalSupply() {
         try {
             this._totalSupply = await withTimeout(this.contract.totalSupply());
-            return this._totalSupply.toString();
+            return BigNumber.toString(this._totalSupply);
         } catch(error) {
             return null;
         }
@@ -493,7 +493,7 @@ class ERC721Connector extends ContractConnector {
     async tokenByIndex(index) {
         try {
             const res = await withTimeout(this.contract.tokenByIndex(index));
-            return res.toString();
+            return BigNumber.toString(res);
         } catch(error) {
             return null;
         }
@@ -501,7 +501,7 @@ class ERC721Connector extends ContractConnector {
 
     ownerOf(tokenId) {
         try {
-            return withTimeout(this.contract.ownerOf(tokenId.toString()));
+            return withTimeout(this.contract.ownerOf(BigNumber.toString(tokenId)));
         } catch (error) {
             return null;
         }
@@ -509,7 +509,7 @@ class ERC721Connector extends ContractConnector {
 
     tokenURI(tokenId) {
         try {
-            return withTimeout(this.contract.tokenURI(tokenId.toString()));
+            return withTimeout(this.contract.tokenURI(BigNumber.toString(tokenId)));
         } catch(error) {
             return null;
         }

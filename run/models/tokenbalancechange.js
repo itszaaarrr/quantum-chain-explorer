@@ -4,7 +4,7 @@ const {
   Sequelize
 } = require('sequelize');
 const Op = Sequelize.Op;
-const ethers = require('ethers');
+const BigNumber = require('../lib/bigNumberShim');
 
 module.exports = (sequelize, DataTypes) => {
   class TokenBalanceChange extends Model {
@@ -60,7 +60,7 @@ module.exports = (sequelize, DataTypes) => {
           timestamp: transaction.timestamp,
           token: this.token,
           address: this.address,
-          currentBalance: ethers.BigNumber.from(this.currentBalance).toString(),
+          currentBalance: BigNumber.from(this.currentBalance).toString(),
           tokenType: contract ? contract.patterns[0] : null
       }, { transaction: sequelizeTransaction });
     }

@@ -25,7 +25,7 @@
 </v-dialog>
 </template>
 <script>
-const ethers = require('ethers');
+const ethers = require('@armchain-ethersv6/ethers');
 import { mapStores } from 'pinia';
 import { useCurrentWorkspaceStore } from '@/stores/currentWorkspace';
 

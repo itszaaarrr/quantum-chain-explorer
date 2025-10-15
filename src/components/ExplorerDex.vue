@@ -207,7 +207,8 @@
 </template>
 
 <script>
-import * as ethers from 'ethers';
+import * as ethers from '@armchain-ethersv6/ethers';
+import { BigNumber } from '../lib/bigNumberShim';
 import { storeToRefs } from 'pinia';
 import { useExplorerStore } from '@/stores/explorer';
 import { useWalletStore } from '@/stores/walletStore';
@@ -286,11 +287,11 @@ export default{
         if (!this.v2Dex)
             return;
         this.loadTokens();
-        this.provider = new ethers.providers.Web3Provider(window.ethereum, 'any');
+        this.provider = new ethers.Web3Provider(window.ethereum, 'any');
         this.initializeDexParameters();
     },
     methods: {
-        formatEther: ethers.utils.formatEther,
+        formatEther: ethers.formatEther,
         BNtoSignificantDigits,
         invert() {
             const amount = this.sellAmount;
@@ -366,7 +367,7 @@ export default{
             const erc20Connector = new ERC20Connector({ provider: this.provider, address: this.sellToken.address, from: this.connectedAccount });
             return erc20Connector
                 .allowance(this.v2Dex.routerAddress)
-                .then(data => this.allowance = ethers.BigNumber.from(data))
+                .then(data => this.allowance = BigNumber.from(data))
                 .catch(console.log);
         },
         approve() {
@@ -377,7 +378,7 @@ export default{
             this.errorMessage = null;
             const erc20Connector = new ERC20Connector({ provider: this.provider, address: this.sellToken.address, from: this.connectedAccount });
             erc20Connector
-                .approve(this.v2Dex.routerAddress, ethers.utils.parseUnits(this.sellAmount, 'ether'))
+                .approve(this.v2Dex.routerAddress, ethers.parseUnits(this.sellAmount, 'ether'))
                 .then(transaction => this.waitForTransaction(transaction, 'Approval successful. You can now swap your token.', 'Approval failed.'))
                 .catch(error => {
                     this.errorMessage = `Error: ${error.reason}`;
@@ -405,10 +406,10 @@ export default{
                     return;
 
             const path = this.executionInfo.path.map(t => t.address);
-            const amountIn = ethers.utils.parseEther(this.sellAmount);
-            const amountInMax = ethers.utils.parseEther(this.executionInfo.maximumAmountIn);
-            const amountOut = ethers.utils.parseEther(this.executionInfo.outputAmount);
-            const amountOutMin = ethers.utils.parseEther(this.executionInfo.minimumAmountOut);
+            const amountIn = ethers.parseEther(this.sellAmount);
+            const amountInMax = ethers.parseEther(this.executionInfo.maximumAmountIn);
+            const amountOut = ethers.parseEther(this.executionInfo.outputAmount);
+            const amountOutMin = ethers.parseEther(this.executionInfo.minimumAmountOut);
             const deadline = Math.floor(new Date() / 1000) + this.dexParameters.transactionTimeout;
 
             const routerConnector = new V2DexRouterConnector({ provider: this.provider, address: this.v2Dex.routerAddress, from: this.connectedAccount });
@@ -510,7 +511,7 @@ export default{
                 this.dexParameters = newParameters;
         },
         isValidAmount(amount) {
-            if (ethers.BigNumber.isBigNumber(amount))
+            if (BigNumber.isBigNumber(amount))
                 return amount.gt(0);
             return amount && parseFloat(amount) > 0;
         }
@@ -564,7 +565,7 @@ export default{
             return !this.quotable || this.needsApproval || !this.validCombination || this.loadingQuote || !this.sufficientBalance;
         },
         sufficientBalance() {
-            return ethers.utils.parseEther(this.sellAmount).lte(this.balanceOf(this.sellToken.address));
+            return ethers.parseEther(this.sellAmount).lte(this.balanceOf(this.sellToken.address));
         },
         validExactIn() {
             return this.quoteDirection == 'exactIn' && this.sellAmount && this.sellToken.address;
@@ -596,17 +597,17 @@ export default{
                 return false;
             if (this.sellToken.address.toLowerCase() == this.nativeTokenAddress.toLowerCase())
                 return false;
-            return this.quotable && this.allowance && ethers.utils.parseUnits(this.sellAmount, 'ether').gt(this.allowance);
+            return this.quotable && this.allowance && ethers.parseUnits(this.sellAmount, 'ether').gt(this.allowance);
         },
         amountIn() {
             if (!this.sellAmount)
                 return null;
-            return ethers.utils.parseUnits(this.sellAmount, 'ether').toString();
+            return ethers.parseUnits(this.sellAmount, 'ether').toString();
         },
         amountOut() {
             if (!this.buyAmount)
                 return null;
-            return ethers.utils.parseUnits(this.buyAmount, 'ether').toString();
+            return ethers.parseUnits(this.buyAmount, 'ether').toString();
         },
         chainId() {
             return parseInt(this.explorerChainId);

@@ -1,6 +1,6 @@
 <template>
     <span :class="{ 'pre-wrap': isTooltip }">
-        <template v-if="parsedLog">
+        <template v-if="parsedLog && parsedLog.eventFragment">
             <span v-if="parsedLog.args.length > 0">
                 <template v-if="!self">
                     <Hash-Link 
@@ -19,7 +19,7 @@
 
             <!-- Show first item always -->
             <div 
-                v-if="parsedLog.eventFragment.inputs.length > 0"
+                v-if="parsedLog.eventFragment && parsedLog.eventFragment.inputs && parsedLog.eventFragment.inputs.length > 0"
                 class="ml-4"
                 style="word-break: break-all;"
             >
@@ -35,7 +35,7 @@
             </div>
 
             <!-- Show remaining items if not short or if expanded -->
-            <template v-if="(!short || isExpanded) && parsedLog.eventFragment.inputs.length > maxShortLines">
+            <template v-if="(!short || isExpanded) && parsedLog.eventFragment && parsedLog.eventFragment.inputs && parsedLog.eventFragment.inputs.length > maxShortLines">
                 <div 
                     v-for="(input, index) in parsedLog.eventFragment.inputs.slice(maxShortLines)" 
                     :key="index"
@@ -50,7 +50,7 @@
 
             <!-- Show expand/collapse button if in short mode and there are more items -->
             <div 
-                v-if="short && parsedLog.eventFragment.inputs.length > maxShortLines"
+                v-if="short && parsedLog.eventFragment && parsedLog.eventFragment.inputs && parsedLog.eventFragment.inputs.length > maxShortLines"
                 class="ml-4 mt-n2"
             >
                 <v-btn

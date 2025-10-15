@@ -13,7 +13,50 @@
               rounded="lg"
             >
               <v-card-text class="px-4 py-3">
-                <Transaction-Event :log="log" />
+                <!-- Decoded Event Display -->
+                <div v-if="log.decodedEventName" class="decoded-event-display">
+                  <!-- Event Name -->
+                  <div class="event-name mb-2">
+                    <v-chip color="primary" variant="outlined" class="font-weight-medium">
+                      {{ log.decodedEventName }}
+                    </v-chip>
+                  </div>
+                  
+                  <!-- Event Signature -->
+                  <div class="event-signature mb-3">
+                    <div class="text-caption text-grey-darken-1 mb-1">Event Signature:</div>
+                    <code class="text-body-2">{{ log.decodedEventSignature }}</code>
+                  </div>
+                  
+                  <!-- Event Arguments -->
+                  <div v-if="log.decodedEventArgs && Object.keys(log.decodedEventArgs).length > 0" class="event-args mb-3">
+                    <div class="text-caption text-grey-darken-1 mb-2">Arguments:</div>
+                    <div class="args-container">
+                      <div 
+                        v-for="(value, key) in log.decodedEventArgs" 
+                        :key="key" 
+                        class="arg-item mb-2"
+                      >
+                        <div class="arg-header d-flex align-center mb-1">
+                          <span class="arg-name font-weight-medium text-primary">{{ key }}</span>
+                          <v-chip size="x-small" color="grey" variant="outlined" class="ml-2">unknown</v-chip>
+                        </div>
+                        <div class="arg-value">
+                          <code class="text-body-2">{{ value }}</code>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <!-- Raw Data -->
+                  <div v-if="log.data && log.data !== '0x'" class="raw-data">
+                    <div class="text-caption text-grey-darken-1 mb-1">Data:</div>
+                    <code class="text-body-2">{{ log.data }}</code>
+                  </div>
+                </div>
+                
+                <!-- Fallback to original TransactionEvent component -->
+                <Transaction-Event v-else :log="log" />
               </v-card-text>
             </v-card>
           </v-hover>
@@ -70,6 +113,8 @@ const loadTransactionLogs = async () => {
   transactionLogLoading.value = true;
   try {
     const { data: { logs: newLogs, count } } = await $server.getTransactionLogs(props.hash, currentOptions.value);
+    console.log("tx logs", logs);
+    
     logs.value = newLogs;
     logCount.value = count;
   } catch(error) {
@@ -135,5 +180,55 @@ defineExpose({
 
 :deep(.white-bg-pagination .v-btn) {
   background-color: white !important;
+}
+
+/* Decoded Event Display Styling */
+.decoded-event-display .event-name {
+  border-bottom: 1px solid rgba(var(--v-theme-outline), 0.2);
+  padding-bottom: 8px;
+}
+
+.decoded-event-display .event-signature {
+  padding: 8px;
+  background-color: rgba(var(--v-theme-primary), 0.05);
+  border-radius: 4px;
+  border-left: 3px solid rgb(var(--v-theme-primary));
+}
+
+.decoded-event-display .arg-item {
+  padding: 8px;
+  background-color: rgba(var(--v-theme-surface-variant), );
+  border-radius: 4px;
+  border-left: 3px solid rgb(var(--v-theme-primary));
+}
+
+.decoded-event-display .arg-header {
+  font-size: 0.875rem;
+}
+
+.decoded-event-display .arg-name {
+  color: rgb(var(--v-theme-primary));
+}
+
+.decoded-event-display .arg-value {
+  font-family: 'Roboto Mono', monospace;
+  font-size: 0.875rem;
+  color: rgb(var(--v-theme-on-surface));
+  word-break: break-all;
+}
+
+.decoded-event-display .raw-data {
+  padding: 8px;
+  background-color: rgba(var(--v-theme-surface-variant), );
+  border-radius: 4px;
+  border-left: 3px solid rgb(var(--v-theme-grey));
+}
+
+.decoded-event-display code {
+  background-color: rgba(var(--v-theme-surface-variant), );
+  padding: 2px 6px;
+  border-radius: 3px;
+  color: rgb(var(--v-theme-primary));
+  font-family: 'Roboto Mono', monospace;
 }
 </style>

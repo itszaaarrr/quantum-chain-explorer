@@ -53,6 +53,15 @@ module.exports = (sequelize, DataTypes) => {
         });
     }
 
+
+    static findWorkspaceByName(name) {
+        return Workspace.findOne({
+            where: {
+                name: name,
+            }
+        });
+    }
+
     static findByUserIdAndName(userId, name) {
         return Workspace.findOne({
             where: {
@@ -2771,6 +2780,7 @@ module.exports = (sequelize, DataTypes) => {
                     {
                         ignoreDuplicates: true,
                         returning: true,
+                        individualHooks: true,
                         transaction: sequelizeTransaction
                     }
                 );
@@ -2912,12 +2922,7 @@ module.exports = (sequelize, DataTypes) => {
                         }
                     }
 
-                    const explorer = await this.getExplorer();
-                    if (explorer) {
-                        const stripeSubscription = await explorer.getStripeSubscription();
-                        if (stripeSubscription)
-                            await stripeSubscription.increment('transactionQuota', { transaction: sequelizeTransaction });
-                    }
+                    // Stripe disabled in self-hosted: remove quota increment
                 }
 
                 return storedBlock;
@@ -2957,6 +2962,18 @@ module.exports = (sequelize, DataTypes) => {
 
     async safeCreateTransaction(transaction, blockId) {
         return sequelize.transaction(async (sequelizeTransaction) => {
+            // Decode input data if transaction has data
+            let decodedInputData = null;
+            if (transaction.data && transaction.data.length > 10) {
+                try {
+                    const contract = await sequelize.models.Contract.findOne({ 
+                        where: { workspaceId: this.id, address: transaction.to?.toLowerCase() } 
+                    });
+                    const { getDecodedInputData } = require('../lib/abi');
+                    decodedInputData = getDecodedInputData(transaction, contract?.abi);
+                } catch(_) {}
+            }
+
             const storedTx = await this.createTransaction(sanitize({
                 blockHash: transaction.blockHash,
                 blockNumber: transaction.blockNumber,
@@ -2988,6 +3005,7 @@ module.exports = (sequelize, DataTypes) => {
                 yParity: transaction.yParity,
                 blobVersionedHashes: transaction.blobVersionedHashes,
                 maxFeePerBlobGas: transaction.maxFeePerBlobGas,
+                decodedInputData: decodedInputData,
                 raw: transaction
             }), { transaction: sequelizeTransaction });
 
@@ -3015,6 +3033,34 @@ module.exports = (sequelize, DataTypes) => {
                 for (let i = 0; i < receipt.logs.length; i++) {
                     const log = receipt.logs[i];
                     try {
+                        // Attempt to decode with known ABIs
+                        let decodedName = null;
+                        let decodedSignature = null;
+                        let decodedArgs = null;
+                        try {
+                            const contract = await sequelize.models.Contract.findOne({ where: { workspaceId: storedTx.workspaceId, address: log.address?.toLowerCase() } });
+                            if (contract && contract.abi && Array.isArray(contract.abi) && contract.abi.length > 0) {
+                                const { decodeLog } = require('../lib/abi');
+                                const decoded = decodeLog({ ...log, address: log.address?.toLowerCase() }, contract.abi);
+                                if (decoded) {
+                                    decodedName = decoded.name || null;
+                                    decodedSignature = decoded.signature || null;
+                                    // Convert BigNumber-like values to strings
+                                    const argsObj = {};
+                                    if (decoded.args && typeof decoded.args === 'object') {
+                                        for (const [k, v] of Object.entries(decoded.args)) {
+                                            try {
+                                                argsObj[k] = (v && typeof v === 'object' && 'toString' in v) ? v.toString() : v;
+                                            } catch(_) {
+                                                argsObj[k] = v;
+                                            }
+                                        }
+                                    }
+                                    decodedArgs = argsObj;
+                                }
+                            }
+                        } catch(_) {}
+
                         await storedReceipt.createLog(sanitize({
                             workspaceId: storedTx.workspaceId,
                             address: log.address,
@@ -3025,6 +3071,9 @@ module.exports = (sequelize, DataTypes) => {
                             topics: log.topics,
                             transactionHash: log.transactionHash,
                             transactionIndex: log.transactionIndex,
+                            decodedEventName: decodedName,
+                            decodedEventSignature: decodedSignature,
+                            decodedEventArgs: decodedArgs,
                             raw: log
                         }), { transaction: sequelizeTransaction });
                     } catch(error) {
@@ -3151,7 +3200,7 @@ module.exports = (sequelize, DataTypes) => {
             },
             offset: (page - 1) * itemsPerPage,
             limit: itemsPerPage,
-            attributes: ['id', 'address', 'data', 'logIndex', 'topics']
+            attributes: ['id', 'address', 'data', 'logIndex', 'topics', 'decodedEventName', 'decodedEventSignature', 'decodedEventArgs']
         })
     }
 
@@ -3849,11 +3898,11 @@ module.exports = (sequelize, DataTypes) => {
   }, {
     hooks: {
         afterCreate(workspace, options) {
-            const afterCreateFn = () => {
-                const analytics = new Analytics();
-                analytics.track(workspace.userId, 'workspace:workspace_create');
-                analytics.shutdown();
-            }
+            // const afterCreateFn = () => {
+            //     const analytics = new Analytics();
+            //     analytics.track(workspace.userId, 'workspace:workspace_create');
+            //     analytics.shutdown();
+            // }
             return options.transaction ? options.transaction.afterCommit(afterCreateFn) : afterCreateFn();
         }
     },

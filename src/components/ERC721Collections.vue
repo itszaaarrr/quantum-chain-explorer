@@ -129,10 +129,10 @@ onMounted(() => {
 
 onUnmounted(() => {
     if (newNftPusherHandler) {
-        newNftPusherHandler();
+        newNftPusherHandler.unbind();
     }
     if (destroyedContractPusherHandler) {
-        destroyedContractPusherHandler.unbind(null, null);
+        destroyedContractPusherHandler.unbind();
     }
 });
 </script>

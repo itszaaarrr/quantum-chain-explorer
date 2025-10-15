@@ -1,5 +1,5 @@
-vi.mock('ethers', async () => {
-    const actual = await vi.importActual('ethers');
+vi.mock('@armchain-ethersv6/ethers', async () => {
+    const actual = await vi.importActual('@armchain-ethersv6/ethers');
     const provider = {
         send: (command) => {
             return new Promise((resolve) => {
