@@ -1,6 +1,6 @@
 <template>
-    <v-card class="bg-surface" height="100%">
-        <v-card-text>
+    <v-card class="stats-card" height="100%" elevation="0">
+        <v-card-text class="pa-6">
             <v-row class="stats-grid">
                 <v-col cols="12" sm="6" class="stat-item d-flex flex-column">
                     <StatNumber
@@ -149,8 +149,18 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.stats-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+}
+
+.v-theme--dark .stats-card {
+    background-color: #1E1E1E !important;
+}
+
 .stats-grid {
-    padding: 1rem;
+    padding: 0;
 }
 
 .stat-item {
@@ -176,10 +186,5 @@ onBeforeUnmount(() => {
     .stat-item:last-child .v-divider {
         display: none;
     }
-}
-
-.bg-surface {
-    background-color: var(--card-background);
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1) !important;
 }
 </style>

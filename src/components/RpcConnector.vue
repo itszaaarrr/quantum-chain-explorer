@@ -1,42 +1,33 @@
 <template>
-    <v-app-bar elevation="0" :class="['top-bar', 'theme-background']" height="50">
-        <v-container class="d-flex align-center justify-space-between">
+    <v-app-bar elevation="0" :class="['top-info-bar']" height="40">
+        <v-container class="d-flex align-center justify-space-between px-4">
             <div class="d-flex align-center w-100">
-                <v-app-bar-nav-icon @click.stop="$emit('toggleMenu')" v-if="$vuetify.display.mobile"></v-app-bar-nav-icon>
-
                 <!-- Desktop Info Section -->
                 <template v-if="!$vuetify.display.mobile">
                     <template v-if="isUserAdmin && !currentWorkspaceStore.public">
-                        <span class="text-body-2" style="max-width: 50ch; text-overflow: ellipsis; overflow: hidden;">{{ shortRpcUrl(currentWorkspaceStore.rpcServer) }}</span>
-                        <v-divider vertical inset class="mx-2"></v-divider>
+                        <span class="info-text" style="max-width: 50ch; text-overflow: ellipsis; overflow: hidden;">{{ shortRpcUrl(currentWorkspaceStore.rpcServer) }}</span>
+                        <v-divider vertical inset class="mx-3 opacity-30"></v-divider>
                     </template>
                     <template v-if="currentWorkspaceStore.currentBlock.number !== null && currentWorkspaceStore.currentBlock.number !== undefined">
-                        <span class="text-body-2">Latest Block: <router-link class="text-decoration-none ml-1" :to="'/block/' + currentWorkspaceStore.currentBlock.number">{{ currentWorkspaceStore.currentBlock.number && commify(currentWorkspaceStore.currentBlock.number) }}</router-link></span>
+                        <span class="info-text">Latest Block: <router-link class="info-link ml-1" :to="'/block/' + currentWorkspaceStore.currentBlock.number">{{ currentWorkspaceStore.currentBlock.number && commify(currentWorkspaceStore.currentBlock.number) }}</router-link></span>
                     </template>
                     <template v-if="explorerStore.id && explorerStore.gasAnalyticsEnabled && gasPrice">
-                        <v-divider vertical inset class="mx-2"></v-divider>
-                        <span class="text-body-2">Gas: <router-link class="text-decoration-none ml-1" :to="'/gas'">{{ gasPrice }}</router-link></span>
+                        <v-divider vertical inset class="mx-3 opacity-30"></v-divider>
+                        <span class="info-text">
+                            <v-icon size="small" class="mr-1">mdi-gas-station</v-icon>
+                            Gas: <router-link class="info-link ml-1" :to="'/gas'">{{ gasPrice }}</router-link>
+                        </span>
                     </template>
-                    <div v-show="processingContracts" class="text-body-2">
-                        <v-divider vertical inset class="mx-2"></v-divider>
-                        <v-progress-circular indeterminate class="mr-2" size="16" width="2" color="primary"></v-progress-circular>Processing Contracts...
+                    <div v-show="processingContracts" class="info-text">
+                        <v-divider vertical inset class="mx-3 opacity-30"></v-divider>
+                        <v-progress-circular indeterminate class="mr-2" size="14" width="2"></v-progress-circular>Processing Contracts...
                     </div>
                 </template>
 
-                <!-- Search Bar Section -->
-                <template v-if="isNotOverviewPage">
-                    <v-spacer v-if="!$vuetify.display.mobile"></v-spacer>
-                    <div :class="[
-                        'search-container',
-                        { 'search-container-mobile': $vuetify.display.mobile }
-                    ]">
-                        <SearchBar :compact="true" />
-                    </div>
-                </template>
+                <v-spacer></v-spacer>
 
-                <!-- Theme Toggle and Other Controls -->
-                <v-spacer v-if="!isNotOverviewPage"></v-spacer>
-                <div class="d-flex align-center ml-2">
+                <!-- Theme Toggle -->
+                <div class="d-flex align-center">
                     <theme-toggle />
                 </div>
             </div>
@@ -226,50 +217,44 @@ onMounted(async () => {
 });
 </script>
 
-<style>
-.v-app-bar {
+<style scoped>
+.v-app-bar.top-info-bar {
+    background-color: var(--card-background) !important;
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+.v-theme--dark .v-app-bar.top-info-bar {
+    background-color: #1E1E1E !important;
+}
+
+.info-text {
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-secondary);
     display: flex;
-    justify-content: center;
-    color: var(--text-primary);
-    min-height: 50px !important;
+    align-items: center;
 }
 
-.v-app-bar.top-bar {
-    border-bottom: 1px solid var(--border-color);
-}
-
-.v-app-bar .v-container {
-    flex: none;
-    width: 100%;
-    padding: 0;
-}
-
-/* Links in the app bar */
-.v-app-bar a {
+.info-link {
     color: var(--text-primary);
     text-decoration: none;
+    font-weight: 600;
+    transition: color 0.2s ease;
 }
 
-.v-app-bar a:hover {
+.info-link:hover {
     color: rgb(var(--v-theme-primary));
 }
 
 /* Progress circular color */
-.v-app-bar .v-progress-circular {
+.v-progress-circular {
     color: rgb(var(--v-theme-primary));
-}
-
-.search-container {
-    width: 500px;
 }
 
 /* Mobile specific styles */
 @media (max-width: 600px) {
-    .v-app-bar .v-container {
-        padding: 0 8px;
-    }
-    .search-container-mobile {
-        width: 100%;
+    .info-text {
+        font-size: 0.7rem;
     }
 }
 </style>

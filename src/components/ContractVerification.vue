@@ -1,11 +1,11 @@
 <template>
-    <v-card class="mb-6">
-        <v-card-title>Contract Verification</v-card-title>
+    <v-card class="verification-card" elevation="0">
+        <v-card-title class="verification-title">Contract Verification</v-card-title>
         <v-card-text>
-            <v-alert class="mb-2" v-if="verificationErrorMessage" text density="compact" type="error">{{ verificationErrorMessage }}</v-alert>
+            <v-alert class="mb-4" v-if="verificationErrorMessage" text density="compact" type="error">{{ verificationErrorMessage }}</v-alert>
             <v-form ref="form" v-model="canSubmit">
-                <h4>Compiler Settings</h4>
-                <v-card class="mb-2">
+                <h4 class="section-title mb-3">Compiler Settings</h4>
+                <v-card class="settings-card mb-4" elevation="0">
                     <v-card-text>
                         <v-row>
                             <v-col cols="4">
@@ -80,8 +80,8 @@
                     </v-card-text>
                 </v-card>
 
-                <h4>Contract</h4>
-                <v-card class="mb-2">
+                <h4 class="section-title mb-3">Contract</h4>
+                <v-card class="settings-card mb-4" elevation="0">
                     <v-card-text>
                         <v-row>
                             <v-col cols="4" class="pb-0">
@@ -119,8 +119,8 @@
                     </v-card-text>
                 </v-card>
 
-                <h4>Libraries Linking</h4>
-                <v-card class="mb-2">
+                <h4 class="section-title mb-3">Libraries Linking</h4>
+                <v-card class="settings-card mb-4" elevation="0">
                     <v-card-text>
                         <v-row v-for="(library, index) in rawLibraries" :key="index" align="center">
                             <v-col cols="3" :class="{ 'pb-1': index == 0, 'py-0': index > 0 }">
@@ -159,8 +159,8 @@
                     </v-card-text>
                 </v-card>
 
-                <h4>Constructor Arguments</h4>
-                <v-card class="mb-2">
+                <h4 class="section-title mb-3">Constructor Arguments</h4>
+                <v-card class="settings-card mb-4" elevation="0">
                     <v-card-text>
                         <v-textarea
                             rows="3"
@@ -322,3 +322,49 @@ const submit = async () => {
     }
 };
 </script>
+
+<style scoped>
+/* Verification Card */
+.verification-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+}
+
+.v-theme--dark .verification-card {
+    background-color: #1E1E1E !important;
+}
+
+.verification-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+
+/* Section Titles */
+.section-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+
+/* Settings Cards */
+.settings-card {
+    background-color: rgba(var(--v-theme-surface), 0.5) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.08);
+    border-radius: 8px !important;
+}
+
+.v-theme--dark .settings-card {
+    background-color: rgba(30, 30, 30, 0.5) !important;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    .verification-title {
+        font-size: 0.9375rem;
+    }
+}
+</style>

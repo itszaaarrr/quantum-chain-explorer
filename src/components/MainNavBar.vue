@@ -18,7 +18,7 @@
                         </router-link>
                     </div>
                     <router-link v-else class="text-decoration-none text-h6 text-primary" :to="'/overview'">
-                        {{ currentWorkspaceStore.name || 'Ethernal' }}
+                        {{ currentWorkspaceStore.name || 'Armchain' }}
                     </router-link>
                 </v-list-item>
 
@@ -208,22 +208,20 @@
         </v-navigation-drawer>
 
         <!-- Desktop Navigation Bar -->
-        <v-app-bar height="64" :style="styles" flat :class="['main-bar', 'theme-background']" v-if="!mobile">
-            <v-container class="d-flex align-center fill-height">
-                <div class="d-flex align-center">
-                    <div class="custom-logo-wrapper mr-4" v-if="logo">
+        <v-app-bar height="70" :style="styles" flat :class="['main-nav-bar']" v-if="!mobile">
+            <v-container class="d-flex align-center fill-height px-4">
+                <div class="d-flex align-center logo-section">
+                    <div class="custom-logo-wrapper mr-8" v-if="logo">
                         <router-link class="text-decoration-none" :to="'/overview'">
                             <img :src="logo" alt="logo" class="custom-logo" />
                         </router-link>
                     </div>
-                    <router-link v-else class="text-decoration-none text-h6 text-primary" :to="'/overview'">
-                        {{ currentWorkspaceStore.name || 'Ethernal' }}
+                    <router-link v-else class="text-decoration-none explorer-title" :to="'/overview'">
+                        {{ currentWorkspaceStore.name || 'Armchain' }}
                     </router-link>
                 </div>
 
-                <v-spacer></v-spacer>
-
-                <div class="d-flex align-center fill-height">
+                <div class="d-flex align-center fill-height nav-items">
                     <v-menu 
                         v-model="blockchainMenuOpen"
                         open-on-hover 
@@ -234,13 +232,13 @@
                     >
                         <template v-slot:activator="{ props, isActive }">
                             <v-btn 
-                                variant="plain" 
+                                variant="text" 
                                 v-bind="props"
                                 @mouseleave="blockchainMenuOpen = false"
-                                :class="`opacity-100 d-flex align-center fill-height ${isActive || blockchainMenuOpen || isBlockchainActive ? 'text-primary' : 'text-default opacity-80'}`"
+                                :class="['nav-btn', { 'nav-btn-active': isActive || blockchainMenuOpen || isBlockchainActive }]"
                             >
                                 Blockchain
-                                <v-icon :icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" class="ml-1"></v-icon>
+                                <v-icon :icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="small" class="ml-1"></v-icon>
                             </v-btn>
                         </template>
                         <v-list 
@@ -316,13 +314,13 @@
                     >
                         <template v-slot:activator="{ props, isActive }">
                             <v-btn 
-                                variant="plain" 
+                                variant="text" 
                                 v-bind="props"
                                 @mouseleave="tokensMenuOpen = false"
-                                :class="`opacity-100 d-flex align-center fill-height ${isActive || tokensMenuOpen || isTokensActive ? 'text-primary' : 'text-default opacity-80'}`"
+                                :class="['nav-btn', { 'nav-btn-active': isActive || tokensMenuOpen || isTokensActive }]"
                             >
                                 Tokens
-                                <v-icon :icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" class="ml-1"></v-icon>
+                                <v-icon :icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="small" class="ml-1"></v-icon>
                             </v-btn>
                         </template>
                         <v-list 
@@ -369,52 +367,35 @@
                         </v-list>
                     </v-menu>
 
-                    <v-hover>
-                        <template v-slot:default="{ isHovering, props }">
-                            <v-btn 
-                                variant="plain" 
-                                v-bind="props" 
-                                :to="'/analytics'" 
-                                :class="`opacity-100 d-flex align-center fill-height ${isHovering || route.path === '/analytics' ? 'text-primary' : 'text-default opacity-80'}`"
-                            >Charts</v-btn>
-                        </template>
-                    </v-hover>
+                    <v-btn 
+                        variant="text" 
+                        :to="'/analytics'" 
+                        :class="['nav-btn', { 'nav-btn-active': route.path === '/analytics' }]"
+                    >Charts</v-btn>
 
                     <!-- Faucet Link -->
-                    <v-hover v-if="explorerStore.isDemo || explorerStore.faucet || (envStore.isAdmin && currentWorkspaceStore.public)">
-                        <template v-slot:default="{ isHovering, props }">
-                            <v-btn 
-                                variant="plain" 
-                                v-bind="props" 
-                                :to="'/faucet'" 
-                                :class="`opacity-100 d-flex align-center fill-height ${isHovering || route.path === '/faucet' ? 'text-primary' : 'text-default opacity-80'}`"
-                            >Faucet</v-btn>
-                        </template>
-                    </v-hover>
+                    <v-btn 
+                        v-if="explorerStore.isDemo || explorerStore.faucet || (envStore.isAdmin && currentWorkspaceStore.public)"
+                        variant="text" 
+                        :to="'/faucet'" 
+                        :class="['nav-btn', { 'nav-btn-active': route.path === '/faucet' }]"
+                    >Faucet</v-btn>
 
                     <!-- DEX Link -->
-                    <v-hover v-if="explorerStore.isDemo || explorerStore.v2Dex || (envStore.isAdmin && currentWorkspaceStore.public)">
-                        <template v-slot:default="{ isHovering, props }">
-                            <v-btn 
-                                variant="plain" 
-                                v-bind="props" 
-                                :to="'/dex'" 
-                                :class="`opacity-100 d-flex align-center fill-height ${isHovering || route.path === '/dex' ? 'text-primary' : 'text-default opacity-80'}`"
-                            >DEX</v-btn>
-                        </template>
-                    </v-hover>
+                    <v-btn 
+                        v-if="explorerStore.isDemo || explorerStore.v2Dex || (envStore.isAdmin && currentWorkspaceStore.public)"
+                        variant="text" 
+                        :to="'/dex'" 
+                        :class="['nav-btn', { 'nav-btn-active': route.path === '/dex' }]"
+                    >DEX</v-btn>
 
                     <!-- Bridge Link -->
-                    <v-hover v-if="explorerStore.isDemo || (envStore.isAdmin && currentWorkspaceStore.public)">
-                        <template v-slot:default="{ isHovering, props }">
-                            <v-btn 
-                                variant="plain" 
-                                v-bind="props" 
-                                :to="'/bridge'" 
-                                :class="`d-flex align-center fill-height ${isHovering || route.path === '/bridge' ? 'text-primary opacity-100' : 'text-default opacity-80'}`"
-                            >Bridge</v-btn>
-                        </template>
-                    </v-hover>
+                    <v-btn 
+                        v-if="explorerStore.isDemo || (envStore.isAdmin && currentWorkspaceStore.public)"
+                        variant="text" 
+                        :to="'/bridge'" 
+                        :class="['nav-btn', { 'nav-btn-active': route.path === '/bridge' }]"
+                    >Bridge</v-btn>
 
                     <v-menu 
                         v-model="moreMenuOpen"
@@ -427,13 +408,13 @@
                         <template v-slot:activator="{ props, isActive }">
                             <v-btn
                                 v-if="currentWorkspaceStore.orbitConfig"
-                                variant="plain" 
+                                variant="text" 
                                 v-bind="props"
                                 @mouseleave="moreMenuOpen = false"
-                                :class="`opacity-100 d-flex align-center fill-height ${isActive || moreMenuOpen || isMoreActive ? 'text-primary' : 'text-default opacity-80'}`"
+                                :class="['nav-btn', { 'nav-btn-active': isActive || moreMenuOpen || isMoreActive }]"
                             >
                                 More
-                                <v-icon :icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" class="ml-1"></v-icon>
+                                <v-icon :icon="isActive ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="small" class="ml-1"></v-icon>
                             </v-btn>
                         </template>
                         <v-list 
@@ -450,45 +431,30 @@
                         </v-list>
                     </v-menu>
 
+                    <v-spacer></v-spacer>
+
                     <!-- Admin Links -->
                     <template v-if="envStore.isAdmin">
-                        <v-divider vertical class="my-2"></v-divider>
-                        <v-hover>
-                            <template v-slot:default="{ isHovering, props }">
-                                <v-btn 
-                                    variant="plain" 
-                                    v-bind="props" 
-                                    :to="'/explorers'" 
-                                    :class="`opacity-100 d-flex align-center fill-height ${isHovering || route.path.startsWith('/explorers') ? 'text-primary' : 'text-default opacity-80'}`"
-                                >Public Explorers</v-btn>
-                            </template>
-                        </v-hover>
+                        <v-btn 
+                            variant="text" 
+                            :to="'/explorers'" 
+                            :class="['nav-btn', { 'nav-btn-active': route.path.startsWith('/explorers') }]"
+                        >Public Explorers</v-btn>
 
-                        <v-hover>
-                            <template v-slot:default="{ isHovering, props }">
-                                <v-btn 
-                                    variant="plain" 
-                                    v-bind="props" 
-                                    :to="'/settings?tab=workspace'" 
-                                    :class="`opacity-100 d-flex align-center fill-height ${isHovering || route.path === '/settings' ? 'text-primary' : 'text-default opacity-80'}`"
-                                >Settings</v-btn>
-                            </template>
-                        </v-hover>
+                        <v-btn 
+                            variant="text" 
+                            :to="'/settings?tab=workspace'" 
+                            :class="['nav-btn', { 'nav-btn-active': route.path === '/settings' }]"
+                        >Settings</v-btn>
 
-                        <v-hover>
-                            <template v-slot:default="{ isHovering, props }">
-                                <v-btn 
-                                    variant="plain" 
-                                    v-bind="props" 
-                                    @click="logOut" 
-                                    :to="'/logout'" 
-                                    :class="`d-flex align-center fill-height ${isHovering ? 'text-error' : 'text-error opacity-80'}`"
-                                >Logout</v-btn>
-                            </template>
-                        </v-hover>
+                        <v-btn 
+                            variant="text" 
+                            @click="logOut" 
+                            class="nav-btn text-error"
+                        >Logout</v-btn>
+                        
+                        <v-divider vertical class="mx-3 opacity-30" style="height: 24px;"></v-divider>
                     </template>
-
-                    <v-divider vertical class="my-4 mr-4"></v-divider>
 
                     <WalletConnector v-if="currentWorkspaceStore.id" :key="2" />
                 </div>
@@ -583,104 +549,123 @@ const logOut = () => {
 };
 </script>
 
-<style>
-.v-app-bar {
-    color: var(--text-primary);
-}
-
-.v-navigation-drawer {
-    color: var(--text-primary);
-}
-
-.v-app-bar {
-    background-color: var(--app-bar-background) !important;
-    color: var(--text-primary);
-}
-
-.v-app-bar.main-bar {
-    border-bottom: 1px solid var(--border-color);
-}
-
-.v-app-bar .v-btn {
-    text-transform: none;
-    font-weight: 500;
-    box-shadow: none !important;
-    position: relative;
-    transition: none;
-    -webkit-tap-highlight-color: transparent;
-}
-
-.v-app-bar .v-btn::before,
-.v-app-bar .v-btn::after {
-    display: none;
-}
-
-.v-app-bar .v-btn:active {
-    transform: none;
-}
-
-.v-app-bar .v-btn:focus {
-    outline: none;
-}
-
-.v-app-bar .v-btn:focus-visible {
-    outline: none;
-    box-shadow: none;
-}
-
-.v-app-bar .v-btn .v-ripple__container {
-    display: none;
-}
-
-.v-app-bar .v-btn.text-default {
-    color: var(--text-primary);
-}
-
-/* Menu styles */
-.v-menu .v-list {
+<style scoped>
+/* Main Navigation Bar */
+.v-app-bar.main-nav-bar {
     background-color: var(--card-background) !important;
-    border-radius: 8px;
-    box-shadow: rgba(0, 0, 0, 0.1) 0px 0px 5px 0px, rgba(0, 0, 0, 0.1) 0px 0px 1px 0px;
-    min-width: 220px;
-    padding: 8px 0;
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
 }
 
-.v-menu .v-list-item {
-    min-height: 32px;
-    padding: 0 16px;
-    font-size: 0.875rem;
-    color: var(--text-primary);
-    margin: 0 8px;
-    border-radius: 16px;
-    transition: color 0.2s ease;
+.v-theme--dark .v-app-bar.main-nav-bar {
+    background-color: #1E1E1E !important;
+}
+
+.logo-section {
+    flex-shrink: 0;
+}
+
+.explorer-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: rgb(var(--v-theme-primary)) !important;
+    letter-spacing: -0.02em;
+}
+
+.custom-logo {
+    max-height: 48px;
+    width: auto;
+}
+
+/* Navigation Items */
+.nav-items {
+    gap: 4px;
+}
+
+.nav-btn {
+    text-transform: none !important;
+    font-weight: 600 !important;
+    font-size: 0.875rem !important;
+    letter-spacing: 0 !important;
+    color: var(--text-secondary) !important;
+    height: 70px !important;
+    border-radius: 0 !important;
+    padding: 0 16px !important;
+    transition: color 0.2s ease !important;
+}
+
+.nav-btn:hover {
+    color: rgb(var(--v-theme-primary)) !important;
     background: transparent !important;
 }
 
-/* Override ALL Vuetify background styles */
-.v-menu .v-list-item,
-.v-menu .v-list-item--active,
-.v-menu .v-list-item--variant-plain,
-.v-menu .v-list-item--variant-text,
-.v-menu .v-list-item:hover,
-.v-menu .v-list-item:focus,
-.v-menu .v-list-item.router-link-active {
-    background: none !important;
-    background-color: transparent !important;
+.nav-btn-active {
+    color: rgb(var(--v-theme-primary)) !important;
+    position: relative;
 }
 
-.v-menu .v-list-item:hover,
-.v-menu .v-list-item.router-link-active {
-    color: rgb(var(--v-theme-primary));
+.nav-btn-active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background-color: rgb(var(--v-theme-primary));
+    border-radius: 2px 2px 0 0;
 }
 
-/* Remove all pseudo-elements and overlays */
-.v-menu .v-list-item::before,
-.v-menu .v-list-item::after,
-.v-menu .v-list-item > .v-ripple__container,
-.v-menu .v-list-item .v-list-item__overlay {
+/* Remove all default button overlays and ripples */
+.nav-btn::before,
+.nav-btn::after:not(.nav-btn-active::after) {
     display: none !important;
-    background: none !important;
-    opacity: 0 !important;
+}
+
+.nav-btn .v-ripple__container {
+    display: none !important;
+}
+
+/* Dropdown Menu Styles */
+:deep(.v-menu .v-list) {
+    background-color: var(--card-background) !important;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 1px rgba(0, 0, 0, 0.1);
+    min-width: 220px;
+    padding: 8px;
+    margin-top: 4px;
+}
+
+:deep(.v-theme--dark .v-menu .v-list) {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 1px rgba(0, 0, 0, 0.2);
+}
+
+:deep(.v-menu .v-list-item) {
+    min-height: 36px;
+    padding: 8px 12px;
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    margin: 2px 0;
+    border-radius: 6px;
+    transition: all 0.2s ease;
+}
+
+:deep(.v-menu .v-list-item:hover) {
+    background-color: rgba(var(--v-theme-primary), 0.08) !important;
+    color: rgb(var(--v-theme-primary)) !important;
+}
+
+:deep(.v-menu .v-list-item.router-link-active) {
+    color: rgb(var(--v-theme-primary)) !important;
+    font-weight: 600;
+}
+
+:deep(.v-menu .v-list-subheader) {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    padding: 8px 12px 4px;
+    min-height: auto;
 }
 
 /* Navigation Drawer Styles */

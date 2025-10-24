@@ -1,9 +1,11 @@
 <template>
     <div>
-        <v-card class="mb-4">
+        <v-card class="verification-info-card mb-4" elevation="0">
             <v-card-text>
-                <v-icon size="small" class="mr-1" color="success" icon="mdi-check-circle"></v-icon>
-                <span v-tooltip="'The contract source code has been verified to match its on-chain bytecode. This doesn\'t mean the contract is safe to interact with.'" class="font-weight-bold">Contract Source Code Verified</span>
+                <div class="verification-badge mb-3">
+                    <v-icon size="small" class="mr-1" color="success" icon="mdi-check-circle"></v-icon>
+                    <span v-tooltip="'The contract source code has been verified to match its on-chain bytecode. This doesn\'t mean the contract is safe to interact with.'" class="font-weight-bold">Contract Source Code Verified</span>
+                </div>
                 <v-row class="mt-3">
                     <v-col cols="6"><b>Contract Name:</b> {{ contract.verification.contractName }}</v-col>
                     <v-col cols="6">
@@ -21,8 +23,8 @@
         </v-card>
 
         <template v-if="displayConstructorArguments">
-            <h4>Constructor Arguments</h4>
-            <v-card class="mb-6">
+            <h4 class="section-title mb-3">Constructor Arguments</h4>
+            <v-card class="info-section-card mb-6" elevation="0">
                 <v-card-title>
                     <span class="text-caption">
                         <a :class="{ underlined: !formattedConstructorArguments }" @click="formattedConstructorArguments = true">Formatted</a> | <a :class="{ underlined: formattedConstructorArguments }" @click="formattedConstructorArguments = false">Raw</a>
@@ -40,8 +42,8 @@
         </template>
 
         <template v-if="displayLibraries">
-            <h4>Libraries</h4>
-            <v-card class="mb-6">
+            <h4 class="section-title mb-3">Libraries</h4>
+            <v-card class="info-section-card mb-6" elevation="0">
                 <v-card-text>
                     <div v-for="(libraryName, idx) in Object.keys(contract.verification.libraries)" :key="idx">
                         {{ libraryName }} => {{ contract.verification.libraries[libraryName] }}
@@ -129,7 +131,43 @@ const displayLibraries = computed(() => {
 </script>
 
 <style scoped>
+/* Verification Info Card */
+.verification-info-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+}
+
+.v-theme--dark .verification-info-card {
+    background-color: #1E1E1E !important;
+}
+
+.verification-badge {
+    display: flex;
+    align-items: center;
+}
+
+/* Section Titles */
+.section-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+
+/* Info Section Cards */
+.info-section-card {
+    background-color: rgba(var(--v-theme-surface), 0.5) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.08);
+    border-radius: 8px !important;
+}
+
+.v-theme--dark .info-section-card {
+    background-color: rgba(30, 30, 30, 0.5) !important;
+}
+
 .underlined {
     text-decoration: underline;
+    cursor: pointer;
 }
 </style>

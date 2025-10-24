@@ -1,8 +1,8 @@
 <template>
     <div>
-        <v-card>
+        <v-card class="overview-card" elevation="0">
             <v-card-text class="pa-0">
-                <v-list density="compact" class="block-list">
+                <v-list density="compact" class="block-details-list">
                     <v-list-item class="d-flex flex-column flex-sm-row">
                         <template v-slot:prepend>
                             <div class="text-subtitle-2 font-weight-medium text-grey-darken-1" style="width: 180px;">
@@ -224,10 +224,11 @@
         </v-card>
 
         <!-- More Details Card -->
-        <v-card class="my-6">
-            <v-card-title class="text-subtitle-1 font-weight-bold">More Details</v-card-title>
+        <v-card class="overview-card mt-6" elevation="0">
+            <v-card-title class="section-title px-6 py-4">More Details</v-card-title>
+            <v-divider></v-divider>
             <v-card-text class="pa-0">
-                <v-list density="compact" class="block-list">
+                <v-list density="compact" class="block-details-list">
                     <!-- Hash -->
                     <v-list-item class="d-flex flex-column flex-sm-row">
                         <template v-slot:prepend>
@@ -383,42 +384,116 @@ const tryDecodeExtraData = (hexData) => {
 </script>
 
 <style scoped>
-.block-list :deep(.v-list-item) {
-  min-height: 48px;
-  padding-top: 8px;
-  padding-bottom: 8px;
-  border-bottom: none;
+/* Card Styling */
+.overview-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+    overflow: hidden;
 }
 
-.block-list :deep(.v-list-item__prepend) {
-  align-self: start;
+.v-theme--dark .overview-card {
+    background-color: #1E1E1E !important;
 }
 
-.block-list :deep(.v-list-item__content) {
-  align-self: start;
+.section-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
 }
 
-.block-list :deep(.v-list-item-title) {
-  word-break: break-all;
-  white-space: inherit !important;
+/* List Styling */
+.block-details-list :deep(.v-list-item) {
+    min-height: 56px;
+    padding: 16px 24px;
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.08);
+    transition: background-color 0.2s ease;
 }
 
-.v-theme--dark .block-list :deep(.v-list-item) {
-  border-bottom: none;
+.block-details-list :deep(.v-list-item:last-child) {
+    border-bottom: none;
 }
 
+.block-details-list :deep(.v-list-item:hover) {
+    background-color: rgba(var(--v-theme-primary), 0.02);
+}
+
+.block-details-list :deep(.v-list-item__prepend) {
+    align-self: flex-start;
+    padding-top: 2px;
+}
+
+.block-details-list :deep(.v-list-item__prepend .text-subtitle-2) {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.block-details-list :deep(.v-list-item__content) {
+    align-self: flex-start;
+}
+
+.block-details-list :deep(.v-list-item-title) {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    word-break: break-all;
+    white-space: inherit !important;
+    line-height: 1.5;
+}
+
+.block-details-list :deep(.v-list-item-title a) {
+    color: rgb(var(--v-theme-primary));
+    text-decoration: none;
+    font-weight: 600;
+    transition: opacity 0.2s ease;
+}
+
+.block-details-list :deep(.v-list-item-title a:hover) {
+    opacity: 0.8;
+}
+
+.block-details-list :deep(.v-divider) {
+    margin: 0 24px;
+}
+
+/* Extra Data Cards */
 .extra-data-container {
-  column-gap: 16px;
+    column-gap: 16px;
 }
 
 .extra-data-card {
-  flex-grow: 1;
-  min-width: 0;
-  overflow: hidden;
+    flex-grow: 1;
+    min-width: 0;
+    overflow: hidden;
+    background-color: rgba(var(--v-theme-surface), 0.5) !important;
 }
 
 .extra-data-card :deep(.expandable-text) {
-  width: 100%;
-  overflow: hidden;
+    width: 100%;
+    overflow: hidden;
+}
+
+/* Burnt Fees Chip */
+.block-details-list :deep(.v-chip) {
+    font-weight: 600;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    .block-details-list :deep(.v-list-item) {
+        padding: 12px 16px;
+        flex-direction: column;
+        align-items: flex-start !important;
+    }
+    
+    .block-details-list :deep(.v-list-item__prepend) {
+        margin-bottom: 8px;
+    }
+    
+    .block-details-list :deep(.v-list-item__prepend .text-subtitle-2) {
+        width: 100% !important;
+    }
 }
 </style>

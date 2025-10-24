@@ -1,6 +1,6 @@
 <template>
-    <div>
-        <v-card class="mt-2">
+    <div class="contract-rw-wrapper pa-6">
+        <v-card class="options-card mb-4" elevation="0">
             <v-card-text>
                 <Contract-Call-Options
                     :accounts="currentWorkspaceStore.accounts"
@@ -10,7 +10,7 @@
             </v-card-text>
         </v-card>
 
-        <v-card class="my-4">
+        <v-card class="methods-card" elevation="0">
             <v-card-text>
                 <template v-if="contract.abi">
                     <v-text-field
@@ -19,7 +19,8 @@
                         label="Filter methods"
                         density="compact"
                         hide-details
-                        variant="outlined"></v-text-field>
+                        variant="outlined"
+                        class="search-field"></v-text-field>
 
                     <v-divider class="my-4"></v-divider>
 
@@ -42,7 +43,9 @@
                     </v-row>
                 </template>
                 <template v-else>
-                    Verify the contract source code <a href="#code" class="text-primary text-decoration-none">here</a>.
+                    <div class="empty-state text-center pa-4">
+                        Verify the contract source code <a href="#code" class="code-link">here</a>.
+                    </div>
                 </template>
             </v-card-text>
         </v-card>
@@ -153,4 +156,52 @@ const filteredMethods = computed(() => {
         method.name.toLowerCase().includes(searchLower)
     );
 });
-</script> 
+</script>
+
+<style scoped>
+/* Cards */
+.options-card,
+.methods-card {
+    background-color: rgba(var(--v-theme-surface), 0.5) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.08);
+    border-radius: 8px !important;
+}
+
+.v-theme--dark .options-card,
+.v-theme--dark .methods-card {
+    background-color: rgba(30, 30, 30, 0.5) !important;
+}
+
+/* Search Field */
+.search-field :deep(.v-field) {
+    border-radius: 8px;
+    background-color: var(--card-background) !important;
+}
+
+.v-theme--dark .search-field :deep(.v-field) {
+    background-color: #1E1E1E !important;
+}
+
+/* Empty State */
+.empty-state {
+    color: var(--text-secondary);
+}
+
+.code-link {
+    color: rgb(var(--v-theme-primary));
+    text-decoration: none;
+    font-weight: 600;
+    transition: opacity 0.2s ease;
+}
+
+.code-link:hover {
+    opacity: 0.8;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    .contract-rw-wrapper {
+        padding: 16px !important;
+    }
+}
+</style> 

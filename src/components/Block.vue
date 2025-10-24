@@ -1,12 +1,13 @@
 <template>
-    <v-container fluid>
-        <h2 class="text-h6 font-weight-medium">Block <span class="text-grey-darken-1">#{{ props.number }}</span></h2>
-        <v-alert density="compact" variant="tonal" type="info" class="mt-2 mb-4" v-if="block && block.syncedTransactionCount < block.transactionsCount">
-            Some transactions in this block are still being processed ({{ block.syncedTransactionCount }} / {{ block.transactionsCount }}).
-        </v-alert>
-        <v-divider class="my-4"></v-divider>
+    <v-container fluid class="block-detail-page px-4">
+        <div class="page-header mb-6">
+            <h1 class="page-title">Block <span class="block-number">#{{ props.number }}</span></h1>
+            <v-alert density="compact" variant="tonal" type="info" class="mt-3" v-if="block && block.syncedTransactionCount < block.transactionsCount">
+                Some transactions in this block are still being processed ({{ block.syncedTransactionCount }} / {{ block.transactionsCount }}).
+            </v-alert>
+        </div>
         <template v-if="loading">
-            <v-card>
+            <v-card class="detail-card" elevation="0">
                 <v-card-text>
                     <v-skeleton-loader type="list-item-three-line"></v-skeleton-loader>
                     <v-skeleton-loader type="list-item-three-line"></v-skeleton-loader>
@@ -16,10 +17,12 @@
         </template>
         <template v-else-if="block">
             <!-- Navigation Tabs -->
-            <v-chip-group :selected-class="`text-${contrastingColor}`" v-model="selectedTab">
-                <v-chip size="small" value="overview">Overview</v-chip>
-                <v-chip size="small" value="transactions">Transactions ({{ block.transactionsCount || 0 }})</v-chip>
-            </v-chip-group>
+            <div class="tabs-wrapper mb-4">
+                <v-chip-group v-model="selectedTab" mandatory class="custom-tabs">
+                    <v-chip value="overview" :class="{ 'active-tab': selectedTab === 'overview' }">Overview</v-chip>
+                    <v-chip value="transactions" :class="{ 'active-tab': selectedTab === 'transactions' }">Transactions ({{ block.transactionsCount || 0 }})</v-chip>
+                </v-chip-group>
+            </div>
 
             <!-- Tab Content -->
             <template v-if="selectedTab === 'overview'">
@@ -37,13 +40,19 @@
             </template>
         </template>
         <template v-else>
-            <v-card>
+            <v-card class="detail-card empty-state" elevation="0">
                 <v-card-text>
-                    <div class="d-flex align-center justify-center py-8">
-                        <v-icon size="large" color="grey-lighten-1" class="mr-4">mdi-cube-outline</v-icon>
-                        <span class="text-body-1">
-                            This block has not been mined. Current block: <router-link style="text-decoration: none;" :to="'/block/' + currentWorkspaceStore.currentBlock.number">{{ currentWorkspaceStore.currentBlock.number && commify(currentWorkspaceStore.currentBlock.number) }}</router-link>
-                        </span>
+                    <div class="d-flex align-center justify-center py-12">
+                        <v-icon size="48" class="mr-4 text-medium-emphasis">mdi-cube-outline</v-icon>
+                        <div>
+                            <div class="text-h6 mb-2">Block Not Found</div>
+                            <span class="text-body-2 text-medium-emphasis">
+                                This block has not been mined. Current block: 
+                                <router-link class="info-link" :to="'/block/' + currentWorkspaceStore.currentBlock.number">
+                                    {{ currentWorkspaceStore.currentBlock.number && commify(currentWorkspaceStore.currentBlock.number) }}
+                                </router-link>
+                            </span>
+                        </div>
                     </div>
                 </v-card-text>
             </v-card>
@@ -158,9 +167,93 @@ watch(() => selectedTab.value, (newTab) => {
 </script>
 
 <style scoped>
-/* Remove margin-top from the overview card to eliminate spacing after chips */
-.v-chip-group + template > .v-alert,
-.v-chip-group + template > .v-card {
-  margin-top: 0;
+.block-detail-page {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding-top: 32px;
+    padding-bottom: 60px;
+}
+
+/* Page Header */
+.page-header {
+    margin-bottom: 24px;
+}
+
+.page-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.block-number {
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+/* Tabs */
+.tabs-wrapper {
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+.custom-tabs {
+    margin-bottom: -1px;
+}
+
+.custom-tabs :deep(.v-chip) {
+    border-radius: 8px 8px 0 0 !important;
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    font-weight: 600;
+    font-size: 0.875rem;
+    padding: 8px 16px;
+    height: 40px;
+    transition: all 0.2s ease;
+}
+
+.custom-tabs :deep(.v-chip:hover) {
+    color: rgb(var(--v-theme-primary)) !important;
+}
+
+.custom-tabs :deep(.v-chip.active-tab) {
+    color: rgb(var(--v-theme-primary)) !important;
+    border-bottom: 2px solid rgb(var(--v-theme-primary));
+}
+
+/* Card Styling */
+.detail-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+}
+
+.v-theme--dark .detail-card {
+    background-color: #1E1E1E !important;
+}
+
+.empty-state {
+    text-align: center;
+}
+
+.info-link {
+    color: rgb(var(--v-theme-primary));
+    text-decoration: none;
+    font-weight: 600;
+    transition: opacity 0.2s ease;
+}
+
+.info-link:hover {
+    opacity: 0.8;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    .block-detail-page {
+        padding-top: 16px;
+    }
+    
+    .page-title {
+        font-size: 1.5rem;
+    }
 }
 </style>

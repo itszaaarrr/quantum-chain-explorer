@@ -38,64 +38,69 @@
             </v-card-text>
         </v-card>
     </v-container>
-    <v-container v-else fluid>
-        <h2 class="text-h6 font-weight-medium">
-            {{ contract ? 'Contract' : 'Address' }}
-            <span class="text-body-2 text-medium-emphasis">{{ address }}</span>
-        </h2>
-        <v-divider class="my-4"></v-divider>
+    <v-container v-else fluid class="address-detail-page px-4">
+        <div class="page-header mb-6">
+            <h1 class="page-title">
+                {{ contract ? 'Contract' : 'Address' }}
+            </h1>
+            <div class="address-hash mt-2">{{ address }}</div>
+        </div>
+        
         <AddressHeader
             :loading-balance="loadingBalance"
             :loading-stats="loadingStats"
             :balance="balance"
             :contract="contract"
             :address-transaction-stats="addressTransactionStats"
+            class="mb-6"
         />
 
-        <BaseChipGroup v-model="activeTab" mandatory>
-            <v-chip label size="small" value="transactions">
-                Transactions 
-                <template v-if="!loadingStats">({{ totalTransactions }})</template>
-            </v-chip>
-            <v-chip label v-if="currentWorkspaceStore.tracing" size="small" value="internaltx">
-                Internal Transactions
-                <template v-if="!loadingStats">({{ addressTransactionStats.internalTransactionCount }})</template>
-            </v-chip>
-            <v-chip label size="small" value="tokentxns">
-                Token Transfers 
-                <template v-if="!loadingStats">({{ totalTokenTransfers }})</template>
-            </v-chip>
-            <v-chip label size="small" value="code" v-if="contract">
-                <v-icon v-if="contract.verification?.id" class="mr-1" color="success" icon="mdi-check-circle"></v-icon>
-                Contract
-            </v-chip>
-            <v-chip label size="small" value="events" v-if="contract">
-                Events
-                <template v-if="!loadingStats">({{ contract.logCount }})</template>
-            </v-chip>
-            <v-chip label size="small" value="analytics">Analytics</v-chip>
-            <v-chip label size="small" value="assets">Assets</v-chip>
-        </BaseChipGroup>
+        <div class="tabs-wrapper mb-4">
+            <BaseChipGroup v-model="activeTab" mandatory class="custom-tabs">
+                <v-chip value="transactions" :class="{ 'active-tab': activeTab === 'transactions' }">
+                    Transactions 
+                    <template v-if="!loadingStats">({{ totalTransactions }})</template>
+                </v-chip>
+                <v-chip v-if="currentWorkspaceStore.tracing" value="internaltx" :class="{ 'active-tab': activeTab === 'internaltx' }">
+                    Internal Transactions
+                    <template v-if="!loadingStats">({{ addressTransactionStats.internalTransactionCount }})</template>
+                </v-chip>
+                <v-chip value="tokentxns" :class="{ 'active-tab': activeTab === 'tokentxns' }">
+                    Token Transfers 
+                    <template v-if="!loadingStats">({{ totalTokenTransfers }})</template>
+                </v-chip>
+                <v-chip value="code" v-if="contract" :class="{ 'active-tab': activeTab === 'code' }">
+                    <v-icon v-if="contract.verification?.id" class="mr-1" color="success" icon="mdi-check-circle" size="small"></v-icon>
+                    Contract
+                </v-chip>
+                <v-chip value="events" v-if="contract" :class="{ 'active-tab': activeTab === 'events' }">
+                    Events
+                    <template v-if="!loadingStats">({{ contract.logCount }})</template>
+                </v-chip>
+                <v-chip value="analytics" :class="{ 'active-tab': activeTab === 'analytics' }">Analytics</v-chip>
+                <v-chip value="assets" :class="{ 'active-tab': activeTab === 'assets' }">Assets</v-chip>
+            </BaseChipGroup>
+        </div>
 
         <div v-if="activeTab === 'transactions'">
-            <v-card>
-                <v-card-text>
+            <v-card class="content-card" elevation="0">
+                <v-card-text class="pa-0">
                     <Address-Transactions-List :address="address" :key="address" />
                 </v-card-text>
             </v-card>
         </div>
 
         <div v-if="activeTab === 'internaltx'">
-            <v-card>
-                <v-card-text>
+            <v-card class="content-card" elevation="0">
+                <v-card-text class="pa-0">
                     <AddressTraceSteps :address="address" :key="address" />
                 </v-card-text>
             </v-card>
         </div>
 
         <div v-if="activeTab === 'tokentxns'">
-            <v-card>
-                <v-card-text>
+            <v-card class="content-card" elevation="0">
+                <v-card-text class="pa-0">
                     <Address-Token-Transfers
                         :address="address"
                         :key="address" 
@@ -108,8 +113,8 @@
         </div>
 
         <div v-if="activeTab === 'assets'">
-            <v-card>
-                <v-card-text>
+            <v-card class="content-card" elevation="0">
+                <v-card-text class="pa-0">
                     <Address-Assets :address="address" :key="address" />
                 </v-card-text>
             </v-card>
@@ -125,8 +130,8 @@
             </div>
 
             <div v-if="activeTab === 'events'">
-                <v-card>
-                    <v-card-text>
+                <v-card class="content-card" elevation="0">
+                    <v-card-text class="pa-0">
                         <Contract-Logs :address="address" :key="address" />
                     </v-card-text>
                 </v-card>
@@ -257,3 +262,92 @@ watch(() => activeTab.value, (newTab) => {
     }
 });
 </script>
+
+<style scoped>
+.address-detail-page {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding-top: 32px;
+    padding-bottom: 60px;
+}
+
+/* Page Header */
+.page-header {
+    margin-bottom: 24px;
+}
+
+.page-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.address-hash {
+    font-family: 'Courier New', monospace;
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    word-break: break-all;
+}
+
+/* Tabs */
+.tabs-wrapper {
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+.custom-tabs {
+    margin-bottom: -1px;
+}
+
+.custom-tabs :deep(.v-chip) {
+    border-radius: 8px 8px 0 0 !important;
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    font-weight: 600;
+    font-size: 0.875rem;
+    padding: 8px 16px;
+    height: 40px;
+    transition: all 0.2s ease;
+}
+
+.custom-tabs :deep(.v-chip:hover) {
+    color: rgb(var(--v-theme-primary)) !important;
+}
+
+.custom-tabs :deep(.v-chip.active-tab) {
+    color: rgb(var(--v-theme-primary)) !important;
+    border-bottom: 2px solid rgb(var(--v-theme-primary));
+}
+
+/* Content Cards */
+.content-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+}
+
+.v-theme--dark .content-card {
+    background-color: #1E1E1E !important;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    .address-detail-page {
+        padding-top: 16px;
+    }
+    
+    .page-title {
+        font-size: 1.5rem;
+    }
+    
+    .address-hash {
+        font-size: 0.75rem;
+    }
+    
+    .custom-tabs :deep(.v-chip) {
+        font-size: 0.75rem;
+        padding: 6px 12px;
+        height: 36px;
+    }
+}
+</style>

@@ -1,6 +1,6 @@
 <template>
     <v-data-table-server
-        class="hide-table-count"
+        class="block-list-table hide-table-count"
         :loading="loading"
         :items="blocks"
         :items-length="blockCount"
@@ -23,13 +23,15 @@
         @update:options="getBlocks">
         <template v-slot:[`footer.page-text`]=""></template>
         <template v-slot:item.number="{ item }">
-            <v-tooltip location="top">
-                <template v-slot:activator="{ props }">
-                    <v-progress-circular v-if="item.state == 'syncing'" v-bind="props" size="16" width="2" indeterminate color="primary" class="mr-2"></v-progress-circular>
-                </template>
-                <span v-if="item.state == 'syncing'">Indexing block...</span>
-            </v-tooltip>
-            <router-link style="text-decoration: none;" :to="'/block/' + item.number">{{ commify(item.number) }}</router-link>
+            <div class="d-flex align-center">
+                <v-tooltip location="top">
+                    <template v-slot:activator="{ props }">
+                        <v-progress-circular v-if="item.state == 'syncing'" v-bind="props" size="14" width="2" indeterminate color="primary" class="mr-2"></v-progress-circular>
+                    </template>
+                    <span v-if="item.state == 'syncing'">Indexing block...</span>
+                </v-tooltip>
+                <router-link class="block-link" :to="'/block/' + item.number">{{ commify(item.number) }}</router-link>
+            </div>
         </template>
         <template v-slot:item.timestamp="{ item }">
             <div class="my-2 text-left">
@@ -53,12 +55,12 @@
             </div>
         </template>
         <template v-slot:item.transactionNumber="{ item }">
-            <router-link style="text-decoration: none;" :to="'/block/' + item.number + '#transactions'">
+            <router-link class="tx-count-link" :to="'/block/' + item.number + '#transactions'">
                 {{ item.transactionsCount }} <template v-if="dense"> transaction<template v-if="item.transactionsCount != 1">s</template></template>
             </router-link>
         </template>
         <template v-slot:item.miner="{ item }">
-            <router-link style="text-decoration: none;" :to="'/address/' + item.miner">
+            <router-link class="address-link" :to="'/address/' + item.miner">
                 {{ item.miner ? item.miner.substring(0, 8) + '...' + item.miner.substring(item.miner.length - 6) : '' }}
             </router-link>
         </template>
@@ -205,14 +207,79 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-:deep(.isSyncing) {
-    font-style: italic;
-    opacity: 0.7;
+/* Table Styling */
+.block-list-table :deep(.v-data-table__tr) {
+    transition: background-color 0.2s ease;
 }
 
+.block-list-table :deep(.v-data-table__tr:hover) {
+    background-color: rgba(var(--v-theme-primary), 0.04) !important;
+}
+
+.block-list-table :deep(.v-data-table-header__content) {
+    font-weight: 700;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+}
+
+.block-list-table :deep(td) {
+    padding-top: 16px !important;
+    padding-bottom: 16px !important;
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.08) !important;
+}
+
+.block-list-table :deep(.isSyncing) {
+    font-style: italic;
+    opacity: 0.6;
+}
+
+/* Link Styles */
+.block-link {
+    text-decoration: none;
+    color: rgb(var(--v-theme-primary));
+    font-weight: 600;
+    font-size: 0.875rem;
+    transition: opacity 0.2s ease;
+}
+
+.block-link:hover {
+    opacity: 0.8;
+}
+
+.tx-count-link {
+    text-decoration: none;
+    color: var(--text-primary);
+    font-weight: 500;
+    font-size: 0.875rem;
+    transition: color 0.2s ease;
+}
+
+.tx-count-link:hover {
+    color: rgb(var(--v-theme-primary));
+}
+
+.address-link {
+    text-decoration: none;
+    color: var(--text-secondary);
+    font-family: 'Courier New', monospace;
+    font-size: 0.8125rem;
+    transition: color 0.2s ease;
+}
+
+.address-link:hover {
+    color: rgb(var(--v-theme-primary));
+}
+
+/* Gas Used Cell */
 .gas-used-cell {
-    max-width: fit-content;
-    min-width: 100px;
-    white-space: nowrap;
+    max-width: 200px;
+    min-width: 120px;
+}
+
+.gas-used-cell :deep(.v-progress-linear) {
+    border-radius: 2px;
+    overflow: hidden;
 }
 </style>

@@ -313,7 +313,12 @@ watch(searchSelectedItem, (item) => {
 :deep(.v-field) {
     --v-field-padding-start: 16px !important;
     border-radius: 12px;
-    background-color: rgb(var(--v-theme-surface)) !important;
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+:deep(.v-theme--dark .v-field) {
+    background-color: #1E1E1E !important;
 }
 
 .search-icon {

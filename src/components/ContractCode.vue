@@ -1,57 +1,71 @@
 <template>
-    <div>
-        <v-alert class="mb-2" v-if="justVerified" text density="compact" type="success">Contract has been verified successfully!</v-alert>
-        <v-card v-if="loading">
+    <div class="contract-code-wrapper pa-6">
+        <v-alert class="mb-4" v-if="justVerified" text density="compact" type="success">Contract has been verified successfully!</v-alert>
+        
+        <v-card v-if="loading" class="code-section-card" elevation="0">
             <v-card-text>
                 <v-skeleton-loader class="col-4" type="list-item-three-line"></v-skeleton-loader>
             </v-card-text>
         </v-card>
+        
         <template v-else>
             <template v-if="explorerStore.id">
-                <Contract-Verification-Info v-if="!!verificationData" :contract="{ ...props.contract, verification: verificationData }" />
-                <Contract-Verification @contractVerified="onContractVerified" v-else :address="props.contract.address" />
+                <Contract-Verification-Info v-if="!!verificationData" :contract="{ ...props.contract, verification: verificationData }" class="mb-4" />
+                <Contract-Verification @contractVerified="onContractVerified" v-else :address="props.contract.address" class="mb-4" />
             </template>
 
             <template v-if="props.contract.abi">
-                <h4 class="mb-1">ABI</h4>
-                <v-card class="mb-6">
-                    <v-card-text class="text-medium-emphasis">
-                        <Expandable-Text :pre="true" :maxChars="100" :text="JSON.stringify(props.contract.abi, null, 2)" />
-                    </v-card-text>
-                </v-card>
+                <div class="code-section mb-6">
+                    <h4 class="section-title mb-3">ABI</h4>
+                    <v-card class="code-section-card" elevation="0">
+                        <v-card-text class="code-content">
+                            <Expandable-Text :pre="true" :maxChars="100" :text="JSON.stringify(props.contract.abi, null, 2)" />
+                        </v-card-text>
+                    </v-card>
+                </div>
             </template>
 
             <template v-if="props.contract.bytecode">
-                <h4 class="mb-1">Bytecode</h4>
-                <v-card class="mb-6">
-                    <v-card-text class="text-medium-emphasis">
-                        <Expandable-Text :pre="true" :maxChars="400" :text="props.contract.bytecode" />
-                    </v-card-text>
-                </v-card>
+                <div class="code-section mb-6">
+                    <h4 class="section-title mb-3">Bytecode</h4>
+                    <v-card class="code-section-card" elevation="0">
+                        <v-card-text class="code-content">
+                            <Expandable-Text :pre="true" :maxChars="400" :text="props.contract.bytecode" />
+                        </v-card-text>
+                    </v-card>
+                </div>
             </template>
             <template v-else>
-                <v-card class="mb-6">
-                    <v-card-text>   
-                        No bytecode for this contract. Redeploy to upload it.
-                    </v-card-text>
-                </v-card>
+                <div class="code-section mb-6">
+                    <h4 class="section-title mb-3">Bytecode</h4>
+                    <v-card class="code-section-card empty-state" elevation="0">
+                        <v-card-text>   
+                            No bytecode for this contract. Redeploy to upload it.
+                        </v-card-text>
+                    </v-card>
+                </div>
             </template>
 
             <template v-if="highlightedAsm">
-                <h4 class="mb-1">Assembly</h4>
-                <v-card>
-                    <v-card-text>
-                        <div v-if="highlightedAsm" class="hljs" v-html="highlightedAsm"></div>
-                        <span v-else>No assembly for this contract. Redeploy to upload it.</span>
-                    </v-card-text>
-                </v-card>
+                <div class="code-section">
+                    <h4 class="section-title mb-3">Assembly</h4>
+                    <v-card class="code-section-card" elevation="0">
+                        <v-card-text class="code-content">
+                            <div v-if="highlightedAsm" class="hljs" v-html="highlightedAsm"></div>
+                            <span v-else>No assembly for this contract. Redeploy to upload it.</span>
+                        </v-card-text>
+                    </v-card>
+                </div>
             </template>
             <template v-else>
-                <v-card class="mb-6">
-                    <v-card-text>
-                        No assembly for this contract. Redeploy to upload it.
-                    </v-card-text>
-                </v-card>
+                <div class="code-section">
+                    <h4 class="section-title mb-3">Assembly</h4>
+                    <v-card class="code-section-card empty-state" elevation="0">
+                        <v-card-text>
+                            No assembly for this contract. Redeploy to upload it.
+                        </v-card-text>
+                    </v-card>
+                </div>
             </template>
         </template>
     </div>
@@ -96,15 +110,59 @@ const highlightedAsm = computed(() => {
 </script>
 
 <style scoped>
+/* Section Titles */
+.section-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+
+/* Code Section Cards */
+.code-section-card {
+    background-color: rgba(var(--v-theme-surface), 0.5) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.08);
+    border-radius: 8px !important;
+}
+
+.v-theme--dark .code-section-card {
+    background-color: rgba(30, 30, 30, 0.5) !important;
+}
+
+.code-content {
+    font-family: 'Courier New', monospace;
+    font-size: 0.8125rem;
+    color: var(--text-secondary);
+}
+
+.empty-state {
+    text-align: center;
+    color: var(--text-secondary);
+}
+
+/* Highlight.js Code Display */
 .hljs {
-    border: 1px solid gray;
-    padding: 0.5em;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 4px;
+    padding: 16px;
     white-space: pre;
-    font-family: monospace;
-    line-height: 1.2;
-    overflow: scroll;
-    font-weight: 600;
+    font-family: 'Courier New', monospace;
+    line-height: 1.5;
+    overflow-x: auto;
+    font-weight: 500;
     text-transform: uppercase;
-    height: 50vh
+    max-height: 50vh;
+    background-color: rgba(var(--v-theme-surface), 0.3) !important;
+}
+
+.v-theme--dark .hljs {
+    background-color: rgba(0, 0, 0, 0.3) !important;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    .contract-code-wrapper {
+        padding: 16px !important;
+    }
 }
 </style>

@@ -1,9 +1,11 @@
 <template>
-    <v-container fluid>
-        <h2 class="text-h6 font-weight-medium">Transaction Details</h2>
-        <v-divider class="my-4"></v-divider>
+    <v-container fluid class="transaction-detail-page px-4">
+        <div class="page-header mb-6">
+            <h1 class="page-title">Transaction Details</h1>
+        </div>
+        
         <template v-if="loading">
-            <v-card>
+            <v-card class="detail-card" elevation="0">
                 <v-card-text>
                     <v-skeleton-loader type="list-item-three-line"></v-skeleton-loader>
                     <v-skeleton-loader type="list-item-three-line"></v-skeleton-loader>
@@ -13,12 +15,14 @@
         </template>
         <template v-else-if="transaction.hash && !loading">
             <!-- Navigation Tabs -->
-            <v-chip-group mandatory :selected-class="`text-${contrastingColor}`" v-model="selectedTab">
-                <v-chip label size="small" value="overview">Overview</v-chip>
-                <v-chip label size="small" value="internal" v-if="hasInternalTxns">Internal Transactions ({{ transaction.internalTransactionCount }})</v-chip>
-                <v-chip label v-if="hasLogs" size="small" value="logs">Logs ({{ logCount }})</v-chip>
-                <v-chip label size="small" value="statechange" v-if="transaction.tokenBalanceChangeCount > 0">State Changes ({{ transaction.tokenBalanceChangeCount }})</v-chip>
-            </v-chip-group>
+            <div class="tabs-wrapper mb-4">
+                <v-chip-group v-model="selectedTab" mandatory class="custom-tabs">
+                    <v-chip value="overview" :class="{ 'active-tab': selectedTab === 'overview' }">Overview</v-chip>
+                    <v-chip value="internal" v-if="hasInternalTxns" :class="{ 'active-tab': selectedTab === 'internal' }">Internal Transactions ({{ transaction.internalTransactionCount }})</v-chip>
+                    <v-chip v-if="hasLogs" value="logs" :class="{ 'active-tab': selectedTab === 'logs' }">Logs ({{ logCount }})</v-chip>
+                    <v-chip value="statechange" v-if="transaction.tokenBalanceChangeCount > 0" :class="{ 'active-tab': selectedTab === 'statechange' }">State Changes ({{ transaction.tokenBalanceChangeCount }})</v-chip>
+                </v-chip-group>
+            </div>
 
             <!-- Tab Content -->
             <Transaction-Overview 
@@ -45,14 +49,17 @@
             />
         </template>
         <template v-else>
-            <v-card>
+            <v-card class="detail-card empty-state" elevation="0">
                 <v-card-text>
-                    <div class="d-flex align-center justify-center py-8">
-                        <v-icon size="large" color="grey-lighten-1" class="mr-4">mdi-alert-circle-outline</v-icon>
-                        <span class="text-body-1">
-                            Cannot find transaction. If you just sent it, it might not have been picked up yet by our indexer.
-                            This page will refresh automatically as soon as we find it.
-                        </span>
+                    <div class="d-flex align-center justify-center py-12">
+                        <v-icon size="48" class="mr-4 text-medium-emphasis">mdi-alert-circle-outline</v-icon>
+                        <div>
+                            <div class="text-h6 mb-2">Transaction Not Found</div>
+                            <span class="text-body-2 text-medium-emphasis">
+                                Cannot find transaction. If you just sent it, it might not have been picked up yet by our indexer.
+                                This page will refresh automatically as soon as we find it.
+                            </span>
+                        </div>
                     </div>
                 </v-card-text>
             </v-card>
@@ -228,3 +235,85 @@ const handleComponentError = (error) => {
     return false; // prevent propagation
 };
 </script>
+
+<style scoped>
+.transaction-detail-page {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding-top: 32px;
+    padding-bottom: 60px;
+}
+
+/* Page Header */
+.page-header {
+    margin-bottom: 24px;
+}
+
+.page-title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+/* Tabs */
+.tabs-wrapper {
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+.custom-tabs {
+    margin-bottom: -1px;
+}
+
+.custom-tabs :deep(.v-chip) {
+    border-radius: 8px 8px 0 0 !important;
+    background: transparent !important;
+    color: var(--text-secondary) !important;
+    font-weight: 600;
+    font-size: 0.875rem;
+    padding: 8px 16px;
+    height: 40px;
+    transition: all 0.2s ease;
+}
+
+.custom-tabs :deep(.v-chip:hover) {
+    color: rgb(var(--v-theme-primary)) !important;
+}
+
+.custom-tabs :deep(.v-chip.active-tab) {
+    color: rgb(var(--v-theme-primary)) !important;
+    border-bottom: 2px solid rgb(var(--v-theme-primary));
+}
+
+/* Card Styling */
+.detail-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+}
+
+.v-theme--dark .detail-card {
+    background-color: #1E1E1E !important;
+}
+
+.empty-state {
+    text-align: center;
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    .transaction-detail-page {
+        padding-top: 16px;
+    }
+    
+    .page-title {
+        font-size: 1.5rem;
+    }
+    
+    .custom-tabs :deep(.v-chip) {
+        font-size: 0.75rem;
+        padding: 6px 12px;
+        height: 36px;
+    }
+}
+</style>

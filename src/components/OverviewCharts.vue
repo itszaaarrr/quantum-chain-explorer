@@ -1,7 +1,7 @@
 <template>
-    <v-card class="bg-surface" height="100%">
-        <v-card-text>
-            <BaseChipGroup v-model="selectedChart" mandatory>
+    <v-card class="charts-card" height="100%" elevation="0">
+        <v-card-text class="pa-6">
+            <BaseChipGroup v-model="selectedChart" mandatory class="mb-4">
                 <v-chip size="small" value="transactions">Transaction Volume</v-chip>
                 <v-chip size="small" value="wallets">Active Wallets</v-chip>
             </BaseChipGroup>
@@ -73,7 +73,13 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.bg-surface {
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1) !important;
+.charts-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+}
+
+.v-theme--dark .charts-card {
+    background-color: #1E1E1E !important;
 }
 </style>

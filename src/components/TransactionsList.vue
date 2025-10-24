@@ -1,6 +1,6 @@
 <template>
     <v-data-table-server
-        class="hide-table-count"
+        class="transactions-list-table hide-table-count"
         :dense="dense"
         :loading="loading"
         :items="transactions"
@@ -23,19 +23,21 @@
         @update:options="getTransactions">
         <template v-if="!withCount" v-slot:[`footer.page-text`]=""></template>
         <template v-slot:item.hash="{ item }">
-            <v-tooltip>
-                <template v-slot:activator="{ props }">
-                    <v-icon v-bind="props" size="small" v-show="txStatus(item) == 'succeeded'" class="mr-2 text-success">mdi-check-circle</v-icon>
-                    <v-icon v-bind="props" size="small" v-show="txStatus(item) == 'failed'" class="mr-2 text-error">mdi-alert-circle</v-icon>
-                    <v-icon v-bind="props" size="small" v-show="txStatus(item) == 'unknown'" class="mr-2 text-grey">mdi-help-circle</v-icon>
-                    <v-progress-circular v-bind="props" size="16" width="2" indeterminate v-show="txStatus(item) == 'syncing'" class="mr-2 text-primary"></v-progress-circular>
-                </template>
-                <span v-show="txStatus(item) == 'succeeded'">Succeeded Transaction</span>
-                <span v-show="txStatus(item) == 'failed'">Failed Transaction</span>
-                <span v-show="txStatus(item) == 'unknown'">Unkown Transaction Status</span>
-                <span v-show="txStatus(item) == 'syncing'">Indexing Transaction...</span>
-            </v-tooltip>
-            <Hash-Link :type="'transaction'" :hash="item.hash" :xsHash="true" :key="item.hash"/>
+            <div class="d-flex align-center">
+                <v-tooltip>
+                    <template v-slot:activator="{ props }">
+                        <v-icon v-bind="props" size="18" v-show="txStatus(item) == 'succeeded'" class="mr-2 text-success">mdi-check-circle</v-icon>
+                        <v-icon v-bind="props" size="18" v-show="txStatus(item) == 'failed'" class="mr-2 text-error">mdi-alert-circle</v-icon>
+                        <v-icon v-bind="props" size="18" v-show="txStatus(item) == 'unknown'" class="mr-2 text-grey">mdi-help-circle</v-icon>
+                        <v-progress-circular v-bind="props" size="14" width="2" indeterminate v-show="txStatus(item) == 'syncing'" class="mr-2"></v-progress-circular>
+                    </template>
+                    <span v-show="txStatus(item) == 'succeeded'">Succeeded Transaction</span>
+                    <span v-show="txStatus(item) == 'failed'">Failed Transaction</span>
+                    <span v-show="txStatus(item) == 'unknown'">Unknown Transaction Status</span>
+                    <span v-show="txStatus(item) == 'syncing'">Indexing Transaction...</span>
+                </v-tooltip>
+                <Hash-Link :type="'transaction'" :hash="item.hash" :xsHash="true" :key="item.hash"/>
+            </div>
         </template>
         <template v-slot:item.method="{ item }">
             <Method-Details-Chip v-if="item.data.length > 2" :transaction="item" />
@@ -60,7 +62,7 @@
             </template>
         </template>
         <template v-slot:item.blockNumber="{ item }">
-            <router-link style="text-decoration: none;" :to="'/block/' + item.blockNumber" :contract="item.contract">{{ commify(item.blockNumber) }}</router-link>
+            <router-link class="block-number-link" :to="'/block/' + item.blockNumber" :contract="item.contract">{{ commify(item.blockNumber) }}</router-link>
         </template>
         <template v-slot:item.to="{ item }">
             <v-chip size="x-small" class="mr-2" v-if="item.to && item.to === currentAddress">self</v-chip>
@@ -267,9 +269,57 @@ onUnmounted(() => {
 
 </script>
 <style scoped>
-:deep(.isSyncing) {
-    font-style: italic;
-    opacity: 0.7;
+/* Table Styling */
+.transactions-list-table :deep(.v-data-table__tr) {
+    transition: background-color 0.2s ease;
 }
 
+.transactions-list-table :deep(.v-data-table__tr:hover) {
+    background-color: rgba(var(--v-theme-primary), 0.04) !important;
+}
+
+.transactions-list-table :deep(.v-data-table-header__content) {
+    font-weight: 700;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+}
+
+.transactions-list-table :deep(td) {
+    padding-top: 16px !important;
+    padding-bottom: 16px !important;
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.08) !important;
+}
+
+.transactions-list-table :deep(.isSyncing) {
+    font-style: italic;
+    opacity: 0.6;
+}
+
+/* Block Number Link */
+.block-number-link {
+    text-decoration: none;
+    color: var(--text-secondary);
+    font-weight: 500;
+    font-size: 0.875rem;
+    transition: color 0.2s ease;
+}
+
+.block-number-link:hover {
+    color: rgb(var(--v-theme-primary));
+}
+
+/* Status Icons */
+.transactions-list-table :deep(.text-success) {
+    color: #10b981 !important;
+}
+
+.transactions-list-table :deep(.text-error) {
+    color: #ef4444 !important;
+}
+
+.transactions-list-table :deep(.text-grey) {
+    color: #9ca3af !important;
+}
 </style>

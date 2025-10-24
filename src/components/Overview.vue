@@ -1,14 +1,17 @@
 <template>
     <div class="overview">
-        <div class="search-hero">
-            <div class="search-container">
-                <h1 class="text-h5 text-center mb-4">{{ explorerStore.name || 'Ethernal' }} Explorer</h1>
-                <SearchBar />
-            </div>
+        <div class="hero-section">
+            <div class="hero-gradient"></div>
+            <v-container class="hero-content">
+                <h1 class="hero-title">{{ explorerStore.name || 'Armchain' }} Explorer</h1>
+                <div class="search-wrapper">
+                    <SearchBar />
+                </div>
+            </v-container>
         </div>
 
-        <v-container fluid class="stats-container">
-            <v-row class="align-stretch">
+        <v-container fluid class="content-container px-4">
+            <v-row class="align-stretch mb-6">
                 <v-col cols="12" md="6">
                     <OverviewStats />
                 </v-col>
@@ -19,19 +22,17 @@
 
             <v-row>
                 <v-col cols="12" md="6">
-                    <v-card class="bg-surface">
-                        <template v-slot:subtitle>
-                            <div class="pt-2">Latest Blocks</div>
-                        </template>
+                    <v-card class="data-card" elevation="0">
+                        <v-card-title class="card-title py-4">Latest Blocks</v-card-title>
+                        <v-divider></v-divider>
                         <Block-List :dense="true" class="px-4 pb-4" />
                     </v-card>
                 </v-col>
 
                 <v-col cols="12" md="6">
-                    <v-card class="bg-surface">
-                        <template v-slot:subtitle>
-                            <div class="pt-2">Latest Transactions</div>
-                        </template>
+                    <v-card class="data-card" elevation="0">
+                        <v-card-title class="card-title py-4">Latest Transactions</v-card-title>
+                        <v-divider></v-divider>
                         <Transactions-List :dense="true" class="px-4 pb-4" />
                     </v-card>
                 </v-col>
@@ -61,85 +62,113 @@ onMounted(() => {
 
 <style scoped>
 .overview {
-    position: relative;
     width: 100%;
-    min-height: 70vh;
-    background: linear-gradient(to bottom, 
-        rgba(var(--v-theme-primary), 0.95) 0%,
-        rgba(var(--v-theme-primary), 0.7) 25%,
-        rgb(var(--v-theme-background)) 50%
-    );
+    min-height: 100vh;
+    background-color: var(--app-background);
 }
 
-.overview::before {
-    content: '';
+/* Hero Section */
+.hero-section {
+    position: relative;
+    padding: 80px 0 100px;
+    overflow: hidden;
+}
+
+.hero-gradient {
     position: absolute;
     top: 0;
     left: 0;
     right: 0;
-    height: 70vh;
-    background: 
-        radial-gradient(circle at 100% 0%, currentColor 0%, transparent 35%),
-        radial-gradient(circle at 0% 100%, currentColor 0%, transparent 35%),
-        radial-gradient(2em 2em at 20% 20%, rgba(var(--v-theme-primary), 0.3) 0%, transparent 100%),
-        radial-gradient(2em 2em at 80% 80%, rgba(var(--v-theme-primary), 0.3) 0%, transparent 100%),
-        radial-gradient(2em 2em at 40% 60%, rgba(var(--v-theme-primary), 0.3) 0%, transparent 100%),
-        radial-gradient(2em 2em at 60% 30%, rgba(var(--v-theme-primary), 0.3) 0%, transparent 100%),
-        repeating-linear-gradient(45deg, 
-            currentColor 0%, 
-            currentColor 10px,
-            transparent 10px, 
-            transparent 20px
-        ),
-        repeating-linear-gradient(-45deg, 
-            currentColor 0%, 
-            currentColor 10px,
-            transparent 10px, 
-            transparent 20px
-        );
-    opacity: 0.1;
-    mix-blend-mode: soft-light;
-    mask-image: linear-gradient(to bottom, black 40%, transparent 80%);
-    -webkit-mask-image: linear-gradient(to bottom, black 40%, transparent 80%);
-    pointer-events: none;
-    color: var(--v-theme-on-surface);
+    bottom: 0;
+    background: linear-gradient(135deg, 
+        rgba(var(--v-theme-primary), 0.15) 0%,
+        rgba(var(--v-theme-primary), 0.08) 50%,
+        transparent 100%
+    );
+    z-index: 0;
 }
 
-.search-hero {
+.v-theme--dark .hero-gradient {
+    background: linear-gradient(135deg, 
+        rgba(var(--v-theme-primary), 0.2) 0%,
+        rgba(var(--v-theme-primary), 0.1) 50%,
+        transparent 100%
+    );
+}
+
+.hero-content {
     position: relative;
-    min-height: 240px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    z-index: 1;
+    max-width: 1200px;
+    padding: 0 16px;
+}
+
+.hero-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 3rem;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+}
+
+.search-wrapper {
+    max-width: 720px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+/* Content Container */
+.content-container {
+    position: relative;
+    margin-top: -40px;
+    padding-bottom: 60px;
+    max-width: 1400px;
+}
+
+/* Data Cards */
+.data-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
     overflow: hidden;
 }
 
-.search-container {
-    max-width: 800px;
-    margin: 0 auto;
-    padding: 2rem 1rem;
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+.v-theme--dark .data-card {
+    background-color: #1E1E1E !important;
 }
 
-.search-container h1 {
-    margin: 0 0 2rem !important;
-    color: rgb(var(--v-theme-on-primary));
-    text-shadow: 0 1px 2px rgba(0,0,0,0.1);
-    width: 100%;
+.card-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
 }
 
-.stats-container {
-    position: relative;
-    margin-top: -3rem;
-    z-index: 1;
+/* Mobile Responsive */
+@media (max-width: 960px) {
+    .hero-section {
+        padding: 60px 0 80px;
+    }
+    
+    .hero-title {
+        font-size: 2rem;
+        margin-bottom: 2rem;
+    }
+    
+    .content-container {
+        margin-top: -30px;
+    }
 }
 
-.bg-surface {
-    box-shadow: 0 4px 6px rgba(0,0,0,0.1) !important;
+@media (max-width: 600px) {
+    .hero-section {
+        padding: 40px 0 60px;
+    }
+    
+    .hero-title {
+        font-size: 1.75rem;
+        margin-bottom: 1.5rem;
+    }
 }
 </style>

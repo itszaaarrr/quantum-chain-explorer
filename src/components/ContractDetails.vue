@@ -1,31 +1,33 @@
 <template>
     <ImportArtifactModal ref="importModal" />
-    <v-card>
-        <v-card-text>
-            <v-chip-group :selected-class="`text-${contrastingColor}`" v-model="activeTab" mandatory>
-                <v-chip label size="small" value="code">Code</v-chip>
-                <v-chip label size="small" value="read">Read Contract ({{ filteredCounts.read }})</v-chip>
-                <v-chip label size="small" value="write">Write Contract ({{ filteredCounts.write }})</v-chip>
+    <div class="contract-details-wrapper">
+        <div class="tabs-wrapper mb-4">
+            <v-chip-group v-model="activeTab" mandatory class="custom-tabs">
+                <v-chip value="code" :class="{ 'active-tab': activeTab === 'code' }">Code</v-chip>
+                <v-chip value="read" :class="{ 'active-tab': activeTab === 'read' }">Read Contract ({{ filteredCounts.read }})</v-chip>
+                <v-chip value="write" :class="{ 'active-tab': activeTab === 'write' }">Write Contract ({{ filteredCounts.write }})</v-chip>
             </v-chip-group>
+        </div>
 
-            <v-card v-if="userStore.isAdmin" class="mt-2">
-                <v-card-text>
-                    Manually override contract name & ABI <a href="#" class="text-primary text-decoration-none" @click.prevent="openImportModal">here</a>.
-                </v-card-text>
-            </v-card>
+        <v-alert v-if="userStore.isAdmin" type="info" variant="tonal" density="compact" class="mb-4">
+            Manually override contract name & ABI <a href="#" class="alert-link" @click.prevent="openImportModal">here</a>.
+        </v-alert>
 
-            <div v-show="activeTab === 'code'" class="mt-4">
-                <ContractCode :contract="contract" />
-            </div>
+        <v-card class="contract-content-card" elevation="0">
+            <v-card-text class="pa-0">
+                <div v-show="activeTab === 'code'">
+                    <ContractCode :contract="contract" />
+                </div>
 
-            <div v-show="activeTab === 'read' || activeTab === 'write'" class="mt-4">
-                <ContractReadWrite 
-                    :contract="contract" 
-                    :force-tab="activeTab"
-                    @update-filtered-counts="onUpdateFilteredCounts" />
-            </div>
-        </v-card-text>
-    </v-card>
+                <div v-show="activeTab === 'read' || activeTab === 'write'">
+                    <ContractReadWrite 
+                        :contract="contract" 
+                        :force-tab="activeTab"
+                        @update-filtered-counts="onUpdateFilteredCounts" />
+                </div>
+            </v-card-text>
+        </v-card>
+    </div>
 </template>
 
 <script setup>

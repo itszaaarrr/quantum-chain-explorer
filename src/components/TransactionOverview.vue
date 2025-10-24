@@ -8,9 +8,9 @@
     />
 
     <!-- Transaction Information Card (without header) -->
-    <v-card class="mb-6">
+    <v-card class="overview-card mb-6" elevation="0">
       <v-card-text class="pa-0">
-        <v-list density="compact" class="transaction-list">
+        <v-list density="compact" class="transaction-details-list">
           <!-- Transaction Hash -->
           <v-list-item class="d-flex flex-column flex-sm-row">
             <template v-slot:prepend>
@@ -689,42 +689,99 @@ const getTxnTypeName = (type) => txTypeNames[type] || 'Unknown';
 </script>
 
 <style scoped>
-.transaction-list :deep(.v-list-item) {
-  min-height: 48px;
-  padding-top: 8px;
-  padding-bottom: 8px;
-  border-bottom: none;
+/* Card Styling */
+.overview-card {
+    background-color: var(--card-background) !important;
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 12px !important;
+    overflow: hidden;
 }
 
-.transaction-list :deep(.v-list-item__prepend) {
-  align-self: start;
+.v-theme--dark .overview-card {
+    background-color: #1E1E1E !important;
 }
 
-.transaction-list :deep(.v-list-item__content) {
-  align-self: start;
+/* List Styling */
+.transaction-details-list :deep(.v-list-item) {
+    min-height: 56px;
+    padding: 16px 24px;
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.08);
+    transition: background-color 0.2s ease;
 }
 
-.transaction-list :deep(.v-list-item-title) {
-  word-break: break-all;
-  white-space: inherit !important;
-  color: rgb(var(--v-theme-on-surface));
+.transaction-details-list :deep(.v-list-item:last-child) {
+    border-bottom: none;
 }
 
-.transaction-list :deep(.text-subtitle-2) {
-  color: rgba(var(--v-theme-on-surface), 0.7);
+.transaction-details-list :deep(.v-list-item:hover) {
+    background-color: rgba(var(--v-theme-primary), 0.02);
 }
 
-.transaction-function-call :deep(.v-card) {
-  background-color: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-on-surface));
+.transaction-details-list :deep(.v-list-item__prepend) {
+    align-self: flex-start;
+    padding-top: 2px;
 }
 
-.transaction-function-call :deep(.v-card-title) {
-  color: rgb(var(--v-theme-on-surface));
+.transaction-details-list :deep(.v-list-item__prepend .text-subtitle-2) {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
 }
 
+.transaction-details-list :deep(.v-list-item__content) {
+    align-self: flex-start;
+}
+
+.transaction-details-list :deep(.v-list-item-title) {
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    word-break: break-all;
+    white-space: inherit !important;
+    line-height: 1.5;
+}
+
+.transaction-details-list :deep(.v-list-item-title a) {
+    color: rgb(var(--v-theme-primary));
+    text-decoration: none;
+    font-weight: 600;
+    transition: opacity 0.2s ease;
+}
+
+.transaction-details-list :deep(.v-list-item-title a:hover) {
+    opacity: 0.8;
+}
+
+.transaction-details-list :deep(.v-divider) {
+    margin: 0 24px;
+}
+
+/* Status Chips */
+.transaction-details-list :deep(.v-chip) {
+    font-weight: 600;
+}
+
+/* Function Call & Contract Creation */
+.transaction-function-call :deep(.v-card),
 .contract-creation :deep(.v-card) {
-  background-color: rgb(var(--v-theme-surface));
-  color: rgb(var(--v-theme-on-surface));
+    background-color: var(--card-background);
+    border: 1px solid rgba(var(--v-border-color), 0.12);
+}
+
+/* Mobile Responsive */
+@media (max-width: 600px) {
+    .transaction-details-list :deep(.v-list-item) {
+        padding: 12px 16px;
+        flex-direction: column;
+        align-items: flex-start !important;
+    }
+    
+    .transaction-details-list :deep(.v-list-item__prepend) {
+        margin-bottom: 8px;
+    }
+    
+    .transaction-details-list :deep(.v-list-item__prepend .text-subtitle-2) {
+        width: 100% !important;
+    }
 }
 </style>
