@@ -1,10 +1,13 @@
 <template>
   <v-btn
     icon
+    variant="text"
+    size="small"
     @click="toggleTheme"
     :title="isDarkMode ? 'Switch to light mode' : 'Switch to dark mode'"
+    class="theme-toggle-btn"
   >
-    <v-icon>{{ isDarkMode ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
+    <v-icon size="20">{{ isDarkMode ? 'mdi-weather-sunny' : 'mdi-weather-night' }}</v-icon>
   </v-btn>
 </template>
 
@@ -72,3 +75,20 @@ onBeforeUnmount(() => {
   mediaQuery.removeEventListener('change', updateThemeFromSystem);
 });
 </script>
+
+<style scoped>
+.theme-toggle-btn {
+  color: var(--text-secondary) !important;
+  transition: all 0.3s ease !important;
+}
+
+.theme-toggle-btn:hover {
+  background-color: rgba(var(--v-theme-primary), 0.08) !important;
+  color: rgb(var(--v-theme-primary)) !important;
+  transform: rotate(20deg);
+}
+
+.theme-toggle-btn :deep(.v-icon) {
+  transition: transform 0.3s ease;
+}
+</style>

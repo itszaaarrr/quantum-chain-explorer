@@ -296,8 +296,7 @@ watch(searchSelectedItem, (item) => {
 }
 
 .v-autocomplete:not(.compact) {
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-    border-radius: 12px;
+    border-radius: 16px;
 }
 
 :deep(.v-field__append-inner),
@@ -312,13 +311,19 @@ watch(searchSelectedItem, (item) => {
 
 :deep(.v-field) {
     --v-field-padding-start: 16px !important;
-    border-radius: 12px;
-    background-color: var(--card-background) !important;
-    border: 1px solid rgba(var(--v-border-color), 0.12);
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.9) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(var(--v-border-color), 0.2);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
 }
 
 :deep(.v-theme--dark .v-field) {
-    background-color: #1E1E1E !important;
+    background: rgba(30, 30, 30, 0.9) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2);
 }
 
 .search-icon {

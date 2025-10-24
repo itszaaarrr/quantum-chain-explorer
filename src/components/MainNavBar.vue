@@ -209,9 +209,9 @@
 
         <!-- Desktop Navigation Bar -->
         <v-app-bar height="70" :style="styles" flat :class="['main-nav-bar']" v-if="!mobile">
-            <v-container class="d-flex align-center fill-height px-4">
+            <v-container class="d-flex align-center fill-height nav-container">
                 <div class="d-flex align-center logo-section">
-                    <div class="custom-logo-wrapper mr-8" v-if="logo">
+                    <div class="custom-logo-wrapper" v-if="logo">
                         <router-link class="text-decoration-none" :to="'/overview'">
                             <img :src="logo" alt="logo" class="custom-logo" />
                         </router-link>
@@ -221,7 +221,7 @@
                     </router-link>
                 </div>
 
-                <div class="d-flex align-center fill-height nav-items">
+                <div class="d-flex align-center fill-height nav-items ml-12">
                     <v-menu 
                         v-model="blockchainMenuOpen"
                         open-on-hover 
@@ -552,50 +552,74 @@ const logOut = () => {
 <style scoped>
 /* Main Navigation Bar */
 .v-app-bar.main-nav-bar {
-    background-color: var(--card-background) !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
     border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
 .v-theme--dark .v-app-bar.main-nav-bar {
-    background-color: #1E1E1E !important;
+    background: rgba(30, 30, 30, 0.85) !important;
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.nav-container {
+    max-width: 1400px !important;
+    padding-left: 24px !important;
+    padding-right: 24px !important;
 }
 
 .logo-section {
     flex-shrink: 0;
+    margin-right: auto;
 }
 
 .explorer-title {
-    font-size: 1.25rem;
+    font-size: 1.375rem;
     font-weight: 700;
     color: rgb(var(--v-theme-primary)) !important;
     letter-spacing: -0.02em;
+    transition: opacity 0.2s ease;
+}
+
+.explorer-title:hover {
+    opacity: 0.8;
 }
 
 .custom-logo {
-    max-height: 48px;
+    max-height: 42px;
     width: auto;
+    transition: opacity 0.2s ease;
+}
+
+.custom-logo:hover {
+    opacity: 0.85;
 }
 
 /* Navigation Items */
 .nav-items {
-    gap: 4px;
+    gap: 2px;
 }
 
 .nav-btn {
     text-transform: none !important;
     font-weight: 600 !important;
-    font-size: 0.875rem !important;
-    letter-spacing: 0 !important;
+    font-size: 0.9375rem !important;
+    letter-spacing: -0.01em !important;
     color: var(--text-secondary) !important;
     height: 70px !important;
     border-radius: 0 !important;
-    padding: 0 16px !important;
-    transition: color 0.2s ease !important;
+    padding: 0 20px !important;
+    transition: all 0.2s ease !important;
+    position: relative;
 }
 
 .nav-btn:hover {
     color: rgb(var(--v-theme-primary)) !important;
-    background: transparent !important;
+    background: rgba(var(--v-theme-primary), 0.04) !important;
 }
 
 .nav-btn-active {
@@ -607,8 +631,8 @@ const logOut = () => {
     content: '';
     position: absolute;
     bottom: 0;
-    left: 0;
-    right: 0;
+    left: 8px;
+    right: 8px;
     height: 3px;
     background-color: rgb(var(--v-theme-primary));
     border-radius: 2px 2px 0 0;
@@ -626,46 +650,56 @@ const logOut = () => {
 
 /* Dropdown Menu Styles */
 :deep(.v-menu .v-list) {
-    background-color: var(--card-background) !important;
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15), 0 0 1px rgba(0, 0, 0, 0.1);
-    min-width: 220px;
-    padding: 8px;
-    margin-top: 4px;
+    background: rgba(255, 255, 255, 0.95) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.12), 0 0 1px rgba(0, 0, 0, 0.1);
+    border: 1px solid rgba(var(--v-border-color), 0.15);
+    min-width: 240px;
+    padding: 10px;
+    margin-top: 8px;
 }
 
 :deep(.v-theme--dark .v-menu .v-list) {
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 1px rgba(0, 0, 0, 0.2);
+    background: rgba(30, 30, 30, 0.95) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 1px rgba(0, 0, 0, 0.3);
 }
 
 :deep(.v-menu .v-list-item) {
-    min-height: 36px;
-    padding: 8px 12px;
-    font-size: 0.875rem;
+    min-height: 40px;
+    padding: 10px 14px;
+    font-size: 0.9375rem;
+    font-weight: 500;
     color: var(--text-primary);
     margin: 2px 0;
-    border-radius: 6px;
+    border-radius: 8px;
     transition: all 0.2s ease;
 }
 
 :deep(.v-menu .v-list-item:hover) {
-    background-color: rgba(var(--v-theme-primary), 0.08) !important;
+    background-color: rgba(var(--v-theme-primary), 0.1) !important;
     color: rgb(var(--v-theme-primary)) !important;
+    transform: translateX(2px);
 }
 
 :deep(.v-menu .v-list-item.router-link-active) {
     color: rgb(var(--v-theme-primary)) !important;
     font-weight: 600;
+    background-color: rgba(var(--v-theme-primary), 0.08) !important;
 }
 
 :deep(.v-menu .v-list-subheader) {
-    font-size: 0.7rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.8px;
     color: var(--text-secondary);
-    padding: 8px 12px 4px;
+    padding: 10px 14px 6px;
     min-height: auto;
+    opacity: 0.8;
 }
 
 /* Navigation Drawer Styles */

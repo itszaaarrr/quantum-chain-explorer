@@ -1,33 +1,42 @@
 <template>
-    <v-app-bar elevation="0" :class="['top-info-bar']" height="40">
-        <v-container class="d-flex align-center justify-space-between px-4">
-            <div class="d-flex align-center w-100">
+    <v-app-bar elevation="0" :class="['top-info-bar']" height="44">
+        <v-container class="d-flex align-center justify-space-between info-container">
+            <div class="d-flex align-center flex-grow-1">
                 <!-- Desktop Info Section -->
                 <template v-if="!$vuetify.display.mobile">
-                    <template v-if="isUserAdmin && !currentWorkspaceStore.public">
-                        <span class="info-text" style="max-width: 50ch; text-overflow: ellipsis; overflow: hidden;">{{ shortRpcUrl(currentWorkspaceStore.rpcServer) }}</span>
-                        <v-divider vertical inset class="mx-3 opacity-30"></v-divider>
-                    </template>
-                    <template v-if="currentWorkspaceStore.currentBlock.number !== null && currentWorkspaceStore.currentBlock.number !== undefined">
-                        <span class="info-text">Latest Block: <router-link class="info-link ml-1" :to="'/block/' + currentWorkspaceStore.currentBlock.number">{{ currentWorkspaceStore.currentBlock.number && commify(currentWorkspaceStore.currentBlock.number) }}</router-link></span>
-                    </template>
-                    <template v-if="explorerStore.id && explorerStore.gasAnalyticsEnabled && gasPrice">
-                        <v-divider vertical inset class="mx-3 opacity-30"></v-divider>
-                        <span class="info-text">
-                            <v-icon size="small" class="mr-1">mdi-gas-station</v-icon>
-                            Gas: <router-link class="info-link ml-1" :to="'/gas'">{{ gasPrice }}</router-link>
-                        </span>
-                    </template>
-                    <div v-show="processingContracts" class="info-text">
-                        <v-divider vertical inset class="mx-3 opacity-30"></v-divider>
-                        <v-progress-circular indeterminate class="mr-2" size="14" width="2"></v-progress-circular>Processing Contracts...
+                    <div class="info-items d-flex align-center">
+                        <template v-if="isUserAdmin && !currentWorkspaceStore.public">
+                            <div class="info-item">
+                                <v-icon size="16" class="mr-1 info-icon">mdi-server</v-icon>
+                                <span class="info-text" style="max-width: 50ch; text-overflow: ellipsis; overflow: hidden;">{{ shortRpcUrl(currentWorkspaceStore.rpcServer) }}</span>
+                            </div>
+                            <v-divider vertical class="info-divider"></v-divider>
+                        </template>
+                        <template v-if="currentWorkspaceStore.currentBlock.number !== null && currentWorkspaceStore.currentBlock.number !== undefined">
+                            <div class="info-item">
+                                <v-icon size="16" class="mr-1 info-icon">mdi-cube-outline</v-icon>
+                                <span class="info-text">Block: <router-link class="info-link" :to="'/block/' + currentWorkspaceStore.currentBlock.number">{{ currentWorkspaceStore.currentBlock.number && commify(currentWorkspaceStore.currentBlock.number) }}</router-link></span>
+                            </div>
+                        </template>
+                        <template v-if="explorerStore.id && explorerStore.gasAnalyticsEnabled && gasPrice">
+                            <v-divider vertical class="info-divider"></v-divider>
+                            <div class="info-item">
+                                <v-icon size="16" class="mr-1 info-icon">mdi-gas-station</v-icon>
+                                <span class="info-text">Gas: <router-link class="info-link" :to="'/gas'">{{ gasPrice }}</router-link></span>
+                            </div>
+                        </template>
+                        <div v-show="processingContracts" class="info-item">
+                            <v-divider vertical class="info-divider"></v-divider>
+                            <v-progress-circular indeterminate class="mr-2" size="14" width="2"></v-progress-circular>
+                            <span class="info-text">Processing...</span>
+                        </div>
                     </div>
                 </template>
 
                 <v-spacer></v-spacer>
 
                 <!-- Theme Toggle -->
-                <div class="d-flex align-center">
+                <div class="theme-toggle-wrapper">
                     <theme-toggle />
                 </div>
             </div>
@@ -218,21 +227,54 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+/* Top Info Bar */
 .v-app-bar.top-info-bar {
-    background-color: var(--card-background) !important;
-    border-bottom: 1px solid rgba(var(--v-border-color), 0.12);
+    background: rgba(var(--v-theme-surface), 0.6) !important;
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.08);
 }
 
 .v-theme--dark .v-app-bar.top-info-bar {
-    background-color: #1E1E1E !important;
+    background: rgba(20, 20, 20, 0.7) !important;
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+}
+
+.info-container {
+    max-width: 1400px !important;
+    padding-left: 24px !important;
+    padding-right: 24px !important;
+}
+
+.info-items {
+    gap: 4px;
+}
+
+.info-item {
+    display: flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 6px;
+    transition: background-color 0.2s ease;
+}
+
+.info-item:hover {
+    background-color: rgba(var(--v-theme-primary), 0.04);
+}
+
+.info-icon {
+    color: var(--text-secondary);
+    opacity: 0.8;
 }
 
 .info-text {
-    font-size: 0.75rem;
+    font-size: 0.8125rem;
     font-weight: 500;
     color: var(--text-secondary);
     display: flex;
     align-items: center;
+    letter-spacing: -0.01em;
 }
 
 .info-link {
@@ -240,10 +282,22 @@ onMounted(async () => {
     text-decoration: none;
     font-weight: 600;
     transition: color 0.2s ease;
+    margin-left: 4px;
 }
 
 .info-link:hover {
     color: rgb(var(--v-theme-primary));
+}
+
+.info-divider {
+    height: 16px;
+    margin: 0 12px;
+    opacity: 0.15;
+}
+
+.theme-toggle-wrapper {
+    display: flex;
+    align-items: center;
 }
 
 /* Progress circular color */
@@ -253,8 +307,21 @@ onMounted(async () => {
 
 /* Mobile specific styles */
 @media (max-width: 600px) {
+    .info-container {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+    }
+    
     .info-text {
-        font-size: 0.7rem;
+        font-size: 0.75rem;
+    }
+    
+    .info-item {
+        padding: 4px 8px;
+    }
+    
+    .info-divider {
+        margin: 0 8px;
     }
 }
 </style>

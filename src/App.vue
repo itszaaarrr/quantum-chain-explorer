@@ -35,6 +35,7 @@
 
         <v-main>
             <router-view :key="$route.fullPath" />
+            <BackToTop />
         </v-main>
 
         <PrivateExplorerFooter v-if="canDisplaySides && isPrivateExplorer" />
@@ -59,6 +60,7 @@ import MainNavBar from './components/MainNavBar';
 import RpcConnector from './components/RpcConnector.vue';
 import PrivateExplorerFooter from './components/PrivateExplorerFooter.vue';
 import PublicExplorerFooter from './components/PublicExplorerFooter.vue';
+import BackToTop from './components/BackToTop.vue';
 
 // Pinia stores
 const currentWorkspaceStore = useCurrentWorkspaceStore();
@@ -345,18 +347,45 @@ onBeforeUnmount(() => {
 </script>
 
 <style>
+/* Import modern font */
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap');
+
+/* Global smooth scrolling */
+html {
+    scroll-behavior: smooth;
+}
+
+/* Modern font stack */
+body, .v-application {
+    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    letter-spacing: -0.01em;
+}
+
+/* Global link styles */
 a:not(.v-list-item) {
     color: rgb(var(--v-theme-primary));
+    transition: opacity 0.2s ease;
 }
+
+a:not(.v-list-item):hover {
+    opacity: 0.8;
+}
+
 .v-system-bar a {
     color: rgb(var(--v-theme-base)) !important;
 }
+
+/* Container styles */
 .custom-logo-wrapper {
     text-align: center;
 }
+
 .v-container {
     max-width: 1400px;
 }
+
 .custom-logo {
     padding-top: 10px;
     max-width: 250px;
@@ -365,17 +394,121 @@ a:not(.v-list-item) {
     vertical-align: middle;
     border: none;
 }
+
+/* App bar styles */
 .v-app-bar {
     display: flex;
     justify-content: center;
     background-color: white !important;
+    transition: box-shadow 0.3s ease;
 }
+
 .v-app-bar.top-bar {
     border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
+
 .v-app-bar .v-container {
     flex: none;
     width: 100%;
     padding: 0 16px;
+}
+
+/* Page transition animations */
+.v-main {
+    min-height: 100vh;
+}
+
+.v-main > div {
+    animation: fadeIn 0.3s ease-in;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Improved focus states for accessibility */
+*:focus-visible {
+    outline: 2px solid rgb(var(--v-theme-primary));
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Better loading states */
+.v-progress-circular {
+    transition: all 0.3s ease;
+}
+
+/* Card hover effects */
+.v-card:not(.v-card--disabled) {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Smooth transitions for all buttons */
+.v-btn {
+    transition: all 0.2s ease !important;
+}
+
+/* Skeleton loader smooth appearance */
+.v-skeleton-loader {
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.6;
+    }
+}
+
+/* Better divider visibility */
+.v-divider {
+    opacity: 0.12;
+}
+
+/* Improved selection colors */
+::selection {
+    background-color: rgba(var(--v-theme-primary), 0.2);
+    color: var(--text-primary);
+}
+
+/* Custom scrollbar for webkit browsers */
+::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(var(--v-border-color), 0.05);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(var(--v-border-color), 0.2);
+    border-radius: 5px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(var(--v-border-color), 0.3);
+}
+
+/* Dark theme adjustments */
+.v-theme--dark::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.v-theme--dark::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.v-theme--dark::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.25);
 }
 </style>
