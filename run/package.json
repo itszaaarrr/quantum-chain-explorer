@@ -20,6 +20,7 @@
   "license": "Apache-2.0",
   "dependencies": {
     "@arbitrum/sdk": "^2.0.0",
+    "@armchain-ethersv6/ethers": "^6.13.5",
     "@bull-board/express": "^6.12.0",
     "@google-cloud/logging": "^9.8.3",
     "@sentry/node": "^8.25.0",

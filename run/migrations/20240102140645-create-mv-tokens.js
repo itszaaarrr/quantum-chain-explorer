@@ -53,7 +53,7 @@ module.exports = {
                     FROM generate_series(now()::date - 14, now()::date - 1, interval  '1 day') d
                   )
                   SELECT
-                    days.day timestamp,
+                    days.day AS timestamp,
                     tt.token,
                     tt."workspaceId",
                     (

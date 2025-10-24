@@ -12,6 +12,7 @@
     "dev": "vite"
   },
   "dependencies": {
+    "@armchain-ethersv6/ethers": "^6.13.5",
     "@codemirror/commands": "^6.2.4",
     "@codemirror/lang-javascript": "^6.1.8",
     "@codemirror/state": "^6.2.0",
