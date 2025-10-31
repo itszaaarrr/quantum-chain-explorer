@@ -1,6 +1,15 @@
 <template>
-    <v-container fluid>
-        <v-card>
+    <v-container fluid class="contracts-page">
+        <!-- Page Header -->
+        <div class="page-header mb-6">
+            <div class="d-flex align-center mb-2">
+                <v-icon size="28" color="primary" class="mr-3">mdi-file-document-outline</v-icon>
+                <h1 class="page-title">Contracts</h1>
+            </div>
+            <p class="page-subtitle">Manage and view all smart contracts</p>
+        </div>
+
+        <v-card class="contracts-card" elevation="0">
             <v-card-text>
                 <template v-if="envStore.isAdmin">
                     <v-alert class="mb-4" v-if="removedContract" density="compact" text type="success">Contract at address <b>{{ removedContract }}</b> has been successfully removed.</v-alert>
@@ -179,3 +188,72 @@ export default {
     }
 }
 </script>
+
+<style scoped>
+.contracts-page {
+    max-width: 1400px;
+    padding-top: 2rem;
+    padding-bottom: 4rem;
+}
+
+/* Page Header */
+.page-header {
+    padding: 0 8px;
+}
+
+.page-title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+.page-subtitle {
+    font-size: 0.9375rem;
+    color: var(--text-secondary);
+    font-weight: 400;
+    margin: 0;
+    padding-left: 44px;
+}
+
+/* Contracts Card */
+.contracts-card {
+    background: rgba(255, 255, 255, 0.8) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(var(--v-border-color), 0.18);
+    border-radius: 16px !important;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+}
+
+.v-theme--dark .contracts-card {
+    background: rgba(30, 30, 30, 0.8) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
+}
+
+/* Mobile Responsive */
+@media (max-width: 960px) {
+    .contracts-page {
+        padding-top: 1.5rem;
+    }
+    
+    .page-title {
+        font-size: 1.75rem;
+    }
+}
+
+@media (max-width: 600px) {
+    .page-title {
+        font-size: 1.5rem;
+    }
+    
+    .page-subtitle {
+        font-size: 0.875rem;
+        padding-left: 36px;
+    }
+}
+</style>

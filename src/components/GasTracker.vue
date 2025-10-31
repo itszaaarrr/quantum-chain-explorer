@@ -1,9 +1,15 @@
 <template>
-    <v-container fluid>
-        <h2 class="text-center text-primary my-6">
-            {{ explorerStore.name }} Gas Tracker
-        </h2>
-        <small class="text-medium-emphasis">Next update in <b class="text-primary">{{ nextRefreshIn / 1000 }}s</b></small>
+    <v-container fluid class="gas-tracker-page">
+        <!-- Page Header -->
+        <div class="page-header mb-6 text-center">
+            <div class="d-flex align-center justify-center mb-2">
+                <v-icon size="28" color="primary" class="mr-3">mdi-gas-station</v-icon>
+                <h1 class="page-title">{{ explorerStore.name }} Gas Tracker</h1>
+            </div>
+            <p class="page-subtitle">
+                Real-time gas price estimates • Next update in <b class="text-primary">{{ nextRefreshIn / 1000 }}s</b>
+            </p>
+        </div>
         <v-row class="pt-2" v-if="speedEstimatesAvailable">
             <v-col cols="12" lg="6" class="d-flex flex-column">
                 <v-row class="mb-0">
@@ -297,6 +303,48 @@ onUnmounted(() => {
 });
 </script>
 <style scoped>
+.gas-tracker-page {
+    max-width: 1400px;
+    padding-top: 2rem;
+    padding-bottom: 4rem;
+}
+
+/* Page Header */
+.page-header {
+    padding: 0 8px;
+}
+
+.page-title {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.02em;
+    margin: 0;
+}
+
+.page-subtitle {
+    font-size: 0.9375rem;
+    color: var(--text-secondary);
+    font-weight: 400;
+    margin: 0;
+}
+
+/* Enhanced card styling with glassmorphism */
+:deep(.v-card) {
+    background: rgba(255, 255, 255, 0.8) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(var(--v-border-color), 0.18);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+}
+
+.v-theme--dark :deep(.v-card) {
+    background: rgba(30, 30, 30, 0.8) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
+}
+
 .slow {
     color: rgb(var(--v-theme-gas-slow));
 }
@@ -307,5 +355,26 @@ onUnmounted(() => {
 
 .fast {
     color: rgb(var(--v-theme-gas-fast));
+}
+
+/* Mobile Responsive */
+@media (max-width: 960px) {
+    .gas-tracker-page {
+        padding-top: 1.5rem;
+    }
+    
+    .page-title {
+        font-size: 1.75rem;
+    }
+}
+
+@media (max-width: 600px) {
+    .page-title {
+        font-size: 1.5rem;
+    }
+    
+    .page-subtitle {
+        font-size: 0.875rem;
+    }
 }
 </style>

@@ -61,45 +61,45 @@ const currentWorkspaceStore = useCurrentWorkspaceStore();
 const resources = [
     {
         name: 'Documentation',
-        url: 'https://doc.tryethernal.com'
+        url: 'https://doc.tryarmchain.com'
     },
     {
         name: 'Github',
-        url: 'https://github.com/tryethernal'
+        url: 'https://github.com/tryarmchain'
     }
 ];
 
 const community = [
     {
         name: 'Twitter / X',
-        url: 'https://x.com/tryethernal'
+        url: 'https://x.com/tryarmchain'
     },
     {
         name: 'Discord',
-        url: 'https://discord.gg/jEAprf45jj'
+        url: 'https://discord.gg/armchain'
     },
     {
         name: 'Telegram',
-        url: 'https://t.me/antoinedc'
+        url: 'https://t.me/armchain'
     }
 ];
 
 const company = [
     {
         name: 'Home',
-        url: 'https://tryethernal.com'
+        url: 'https://tryarmchain.com'
     },
     {
         name: 'Contact Us',
-        url: 'https://tryethernal.com/contact-us'
+        url: 'https://tryarmchain.com/contact-us'
     },
     {
         name: 'Terms of Service',
-        url: 'https://tryethernal.com/terms'
+        url: 'https://tryarmchain.com/terms'
     },
     {
         name: 'Privacy Policy',
-        url: 'https://tryethernal.com/privacy'
+        url: 'https://tryarmchain.com/privacy'
     }
 ];
 

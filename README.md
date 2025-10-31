@@ -1,6 +1,6 @@
- # Ethernal
+ # Armchain Explorer
 
-**Ethernal** is a powerful, open-source block explorer for EVM-based chains. Effortlessly explore, search, and analyze blockchain data—whether you use our hosted service or run your own private instance.
+**Armchain Explorer** is a powerful, open-source block explorer for EVM-based chains. Effortlessly explore, search, and analyze blockchain data—whether you use our hosted service or run your own private instance.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
@@ -10,18 +10,18 @@
 
 ### Hosted Version
 
-- **Try Ethernal instantly:** [app.tryethernal.com](https://app.tryethernal.com)
-- **Create a demo explorer:** [app.tryethernal.com/demo](https://app.tryethernal.com/demo)
+- **Try Armchain instantly:** [app.tryarmchain.com](https://app.tryarmchain.com)
+- **Create a demo explorer:** [app.tryarmchain.com/demo](https://app.tryarmchain.com/demo)
 
 ---
 
-## 🏠 Self-Hosting Ethernal
+## 🏠 Self-Hosting Armchain Explorer
 
 > ⚠️ **Beta Notice:**
 > 
-> The self-hosted version of Ethernal is currently in **beta**. Some features may not work as expected or may be incomplete. If you encounter any issues, please consider [opening an issue](https://github.com/tryethernal/ethernal/issues) to help us improve the project. Your feedback is greatly appreciated!
+> The self-hosted version of Armchain Explorer is currently in **beta**. Some features may not work as expected or may be incomplete. If you encounter any issues, please consider [opening an issue](https://github.com/tryethernal/ethernal/issues) to help us improve the project. Your feedback is greatly appreciated!
 
-Run your own Ethernal instance on your infrastructure, with full control over your data and configuration.
+Run your own Armchain Explorer instance on your infrastructure, with full control over your data and configuration.
 
 ### Prerequisites
 
@@ -32,12 +32,12 @@ Run your own Ethernal instance on your infrastructure, with full control over yo
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/tryethernal/ethernal.git
-cd ethernal
+git clone https://github.com/tryarmchain/armchain-explorer.git
+cd armchain-explorer
 git checkout $(git describe --tags --abbrev=0) # Makes sure that you are using the latest stable version 
 ```
 
-### 2. Start Ethernal (Automatic Setup)
+### 2. Start Armchain Explorer (Automatic Setup)
 
 Just run:
 

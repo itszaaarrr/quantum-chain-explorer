@@ -321,13 +321,19 @@ watch(() => activeTab.value, (newTab) => {
 
 /* Content Cards */
 .content-card {
-    background-color: var(--card-background) !important;
-    border: 1px solid rgba(var(--v-border-color), 0.12);
-    border-radius: 12px !important;
+    background: rgba(255, 255, 255, 0.8) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(var(--v-border-color), 0.18);
+    border-radius: 16px !important;
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
 }
 
 .v-theme--dark .content-card {
-    background-color: #1E1E1E !important;
+    background: rgba(30, 30, 30, 0.8) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: 0 4px 24px rgba(0, 0, 0, 0.15);
 }
 
 /* Mobile Responsive */

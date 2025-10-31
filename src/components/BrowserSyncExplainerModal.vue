@@ -5,9 +5,9 @@
 
         <v-card-text>
             You are currently syncing blocks & transactions directly from the browser, which is great to get
-            started with Ethernal and try things out!<br><br>
+            started with Armchain and try things out!<br><br>
 
-            However, the syncing will stop as soon as you'll close this page. So, if you are planning on using Ethernal
+            However, the syncing will stop as soon as you'll close this page. So, if you are planning on using Armchain
             more (which is hopefully the case!), you should setup our Hardhat plugin, if you are using Hardhat, or our CLI if
             you are using anything else.<br><br>
 
