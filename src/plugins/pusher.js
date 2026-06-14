@@ -1,7 +1,8 @@
-const Pusher = require('pusher-js');
+import Pusher from 'pusher-js';
 import { storeToRefs } from 'pinia';
 import { useEnvStore } from '../stores/env';
 import { useUserStore } from '../stores/user';
+import { useCurrentWorkspaceStore } from '../stores/currentWorkspace';
 import { sanitize } from '../lib/utils';
 Pusher.logToConsole = import.meta.env.NODE_ENV == 'development' && true;
 
@@ -56,7 +57,8 @@ export default {
                                 return token ? { 'Authorization': `Bearer ${token}` } : {}
                             },
                             params: sanitize({
-                                firebaseUserId: storeToRefs(userStore).firebaseUserId.value
+                                firebaseUserId: storeToRefs(userStore).firebaseUserId.value,
+                                workspace: useCurrentWorkspaceStore().name
                             })
                         }
                     }) : {

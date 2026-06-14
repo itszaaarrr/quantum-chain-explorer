@@ -22,11 +22,11 @@ module.exports = {
     getEncryptionKey: () => process.env.ENCRYPTION_KEY,
     getEncryptionJwtSecret: () => process.env.ENCRYPTION_JWT_SECRET,
     getQuicknodeCredentials: () => process.env.QUICKNODE_CREDENTIALS,
-    getSoketiDefaultAppId: () => process.env.SOKETI_DEFAULT_APP_ID,
-    getSoketiDefaultAppKey: () => process.env.SOKETI_DEFAULT_APP_KEY,
-    getSoketiDefaultAppSecret: () => process.env.SOKETI_DEFAULT_APP_SECRET,
-    getSoketiHost: () => process.env.SOKETI_HOST,
-    getSoketiPort: () => process.env.SOKETI_PORT,
+    getSoketiDefaultAppId: () => process.env.SOKETI_DEFAULT_APP_ID || 'app-id',
+    getSoketiDefaultAppKey: () => process.env.SOKETI_DEFAULT_APP_KEY || 'app-key',
+    getSoketiDefaultAppSecret: () => process.env.SOKETI_DEFAULT_APP_SECRET || 'app-secret',
+    getSoketiHost: () => process.env.SOKETI_HOST || '127.0.0.1',
+    getSoketiPort: () => process.env.SOKETI_PORT || '6001',
     // Default scheme based on TLS flag when not explicitly provided
     getSoketiScheme: () => process.env.SOKETI_SCHEME || ((['1','true','yes','on'].includes(String(process.env.SOKETI_USE_TLS||'').toLowerCase())) ? 'https' : 'http'),
     // Coerce to boolean

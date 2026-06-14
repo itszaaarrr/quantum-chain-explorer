@@ -1,6 +1,6 @@
 module.exports = {
     isSelfHosted: () => process.env.SELF_HOSTED,
-    isPusherEnabled: () => !!process.env.SOKETI_DEFAULT_APP_ID && !!process.env.SOKETI_DEFAULT_APP_KEY && !!process.env.SOKETI_DEFAULT_APP_SECRET && !!process.env.SOKETI_HOST && !!process.env.SOKETI_PORT,
+    isPusherEnabled: () => true, // We have defaults now
     isStripeEnabled: () => process.env.STRIPE_WEBHOOK_SECRET && process.env.STRIPE_SECRET_KEY,
     isFirebaseAuthEnabled: () => !!process.env.ENABLE_FIREBASE_AUTH,
     isGoogleApiEnabled: () => !!process.env.GOOGLE_API_KEY,

@@ -3,7 +3,7 @@ const logger = require('../lib/logger');
 const { singleTenantName } = require('../lib/env');
 
 module.exports = async (req, res, next) => {
-	const data = { ...req.body?.data, ...req.query };
+	const data = { ...req.body, ...req.body?.data, ...req.query };
 	try {
 		let workspaceName = data.workspace || singleTenantName();
 		if (!workspaceName)
