@@ -2,9 +2,9 @@
     "compilerOptions": {
       "target": "es2015",
       "module": "esnext",
-      "baseUrl": "./src",
+      "baseUrl": ".",
       "paths": {
-        "@/*": ["src/components/*"]
+        "@/*": ["src/*"]
       }
     },
     "include": [
