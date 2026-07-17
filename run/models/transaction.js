@@ -1,0 +1,1015 @@
+'use strict';
+const {
+  Model,
+  Sequelize
+} = require('sequelize');
+const BigNumber = require('../lib/bigNumberShim');
+const Op = Sequelize.Op
+const { sanitize, stringifyBns, processRawRpcObject, eToNumber } = require('../lib/utils');
+const { trigger } = require('../lib/pusher');
+const logger = require('../lib/logger');
+let { getTransactionMethodDetails, getTokenTransfer } = require('../lib/abi');
+const moment = require('moment');
+const { isOrbitNodeCreatedLog, isOrbitNodeConfirmedLog, isOrbitNodeRejectedLog, getOrbitCreatedNodeData, getOrbitConfirmedNodeData } = require('../lib/orbitNodes');
+const { isOrbitBatchDeliveredLog, getOrbitBatchDeliveredData } = require('../lib/orbitBatches');
+const { isWithdrawalLog, getWithdrawalData, isOutboxTransactionExecutedLog, getOutboxTransactionExecutedData, getWithdrawalTokenInfo } = require('../lib/orbitWithdrawals');
+
+module.exports = (sequelize, DataTypes) => {
+  class Transaction extends Model {
+
+    /**
+     * Helper method for defining associations.
+     * This method is not a part of Sequelize lifecycle.
+     * The `models/index` file will call this method automatically.
+     */
+    static associate(models) {
+      Transaction.belongsTo(models.Workspace, { foreignKey: 'workspaceId', as: 'workspace' });
+      Transaction.belongsTo(models.Block, { foreignKey: 'blockId', as: 'block' });
+      Transaction.hasOne(models.Contract, {
+          sourceKey: 'to',
+          foreignKey:  'address',
+          as: 'contract',
+          scope: {
+            [Op.and]: sequelize.where(sequelize.col("Transaction.workspaceId"),
+                Op.eq,
+                sequelize.col("contract.workspaceId")
+              ),
+            },
+          constraints: false
+      });
+      Transaction.hasOne(models.Contract, { foreignKey: 'transactionId', as: 'createdContract' });
+      Transaction.hasOne(models.TransactionReceipt, { foreignKey: 'transactionId', as: 'receipt' });
+      Transaction.hasOne(models.TransactionEvent, { foreignKey: 'transactionId', as: 'event' });
+      Transaction.hasMany(models.TokenTransfer, { foreignKey: 'transactionId', as: 'tokenTransfers' });
+      Transaction.hasMany(models.TokenBalanceChange, { foreignKey: 'transactionId', as: 'tokenBalanceChanges' });
+      Transaction.hasMany(models.TransactionTraceStep, { foreignKey: 'transactionId', as: 'traceSteps' });
+    }
+
+    /**
+     * Get trace steps for a transaction
+     * @returns {Promise<Array>} - An array of trace steps
+     */
+    getTraceSteps() {
+        return sequelize.query(`
+            SELECT
+                tts.id,
+                tts."transactionId",
+                tts.address,
+                tts.depth,
+                tts.input,
+                tts.op,
+                tts."returnData",
+                tts.value,
+                c."tokenSymbol" AS "contract.tokenSymbol",
+                c."tokenName" AS "contract.tokenName",
+                c."tokenDecimals" AS "contract.tokenDecimals",
+                c."name" AS "contract.name",
+                c."abi" AS "contract.abi"
+            FROM transaction_trace_steps tts
+            LEFT JOIN contracts c ON
+                tts.address = c.address
+                AND tts."workspaceId" = c."workspaceId"
+            WHERE tts."transactionId" = :transactionId
+            AND tts."workspaceId" = :workspaceId
+            ORDER BY tts.id ASC
+        `, {
+            replacements: { transactionId: this.id, workspaceId: this.workspaceId },
+            type: sequelize.QueryTypes.SELECT,
+            nest: true
+        });
+    }
+
+    /**
+     * Get token balance changes for a transaction
+     * @param {number} page - The page number to fetch
+     * @param {number} itemsPerPage - The number of items per page
+     * @returns {Promise<Array>} - An array of token balance changes
+     */
+    async getTokenBalanceChanges(page = 1, itemsPerPage = 10) {
+        const result = await sequelize.query(`
+            SELECT
+                tbc.token,
+                tbc.address,
+                tbc."currentBalance",
+                tbc."previousBalance",
+                tbc."diff",
+                c."tokenSymbol" AS "contract.tokenSymbol",
+                c."tokenName" AS "contract.tokenName",
+                c."tokenDecimals" AS "contract.tokenDecimals",
+                c."name" AS "contract.name"
+            FROM token_balance_changes tbc
+            LEFT JOIN contracts c ON
+                tbc.token = c.address
+                AND tbc."workspaceId" = c."workspaceId"
+            WHERE tbc."transactionId" = :transactionId
+            AND tbc."workspaceId" = :workspaceId
+            ORDER BY tbc.id DESC
+            LIMIT :itemsPerPage OFFSET :offset
+        `, {
+            replacements: {
+                transactionId: this.id,
+                workspaceId: this.workspaceId,
+                itemsPerPage: itemsPerPage,
+                offset: (Math.max(page, 1) - 1) * itemsPerPage
+            },
+            type: sequelize.QueryTypes.SELECT,
+            nest: true
+        });
+
+        const processedTokenBalanceChanges = [];
+
+        const explorer = await sequelize.models.Explorer.findOne({ where: { workspaceId: this.workspaceId } });
+        for (const balanceChange of result) {
+            const balanceChangeCopy = { ...balanceChange };
+            if (balanceChange.token === '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee') {
+                // Only inject custom contract object for native token
+                if (explorer) {
+                    balanceChangeCopy.contract = {
+                        tokenSymbol: explorer.token || 'ETH',
+                        tokenDecimals: 18,
+                        tokenName: explorer.token || 'Ether'
+                    };
+                }
+            }
+            processedTokenBalanceChanges.push(balanceChangeCopy);
+        }
+
+        return processedTokenBalanceChanges;
+    }
+
+    async safeDestroy(transaction) {
+        const receipt = await this.getReceipt();
+        if (receipt)
+            await receipt.safeDestroy(transaction);
+
+        sequelize.models.TransactionTraceStep.destroy({
+            where: { transactionId: this.id },
+            transaction
+        });
+
+        const event = await this.getEvent();
+        if (event)
+            await event.destroy({ transaction });
+
+        // Delete token transfers that aren't handled by the receipt chain
+        // (like reward transfers created directly on the transaction)
+        const tokenTransfers = await this.getTokenTransfers();
+        for (let i = 0; i < tokenTransfers.length; i++)
+            await tokenTransfers[i].safeDestroy(transaction);
+
+        const contract = await sequelize.models.Contract.findOne({ where: { transactionId: this.id }});
+        if (contract)
+            await contract.update({ transactionId: null }, { transaction });
+
+        return this.destroy({ transaction });
+    }
+
+    async safeCreateReceipt(receipt) {
+        if (!receipt) throw new Error('Missing parameter');
+
+        return sequelize.transaction(async transaction => {
+            await this.update({ state: 'ready' }, { transaction });
+
+            const [storedReceipt] = await sequelize.models.TransactionReceipt.bulkCreate(
+                [
+                    stringifyBns(sanitize({
+                        transactionId: this.id,
+                        workspaceId: this.workspaceId,
+                        blockHash: receipt.blockHash,
+                        blockNumber: receipt.blockNumber,
+                        byzantium: receipt.byzantium,
+                        confirmations: receipt.confirmations,
+                        contractAddress: receipt.contractAddress,
+                        cumulativeGasUsed: receipt.cumulativeGasUsed,
+                        from: receipt.from,
+                        gasUsed: receipt.gasUsed,
+                        logsBloom: receipt.logsBloom,
+                        status: receipt.status,
+                        to: receipt.to,
+                        transactionHash: receipt.transactionHash !== undefined ? receipt.transactionHash : receipt.hash,
+                        transactionIndex: receipt.transactionIndex !== undefined && receipt.transactionIndex !== null ? receipt.transactionIndex : receipt.index,
+                        type: receipt.type,
+                        blobGasUsed: receipt.blobGasUsed,
+                        blobGasPrice: receipt.blobGasPrice,
+                        timeboosted: receipt.timeboosted,
+                        gasUsedForL1: receipt.gasUsedForL1,
+                        effectiveGasPrice: receipt.effectiveGasPrice,
+                        raw: receipt.raw
+                    }))
+                ],
+                {
+                    ignoreDuplicates: true,
+                    returning: true,
+                    transaction
+                }
+            );
+
+            if (!storedReceipt || !storedReceipt.id)
+                return 'Receipt already exists';
+
+            const processedLogs = [];
+            
+            for (let i = 0; i < receipt.logs.length; i++) {
+                const log = processRawRpcObject(
+                    receipt.logs[i],
+                    Object.keys(sequelize.models.TransactionLog.rawAttributes)
+                );
+
+                // Attempt to decode with known ABIs (verified contracts)
+                let decodedEventName = null;
+                let decodedEventSignature = null;
+                let decodedEventArgs = null;
+                try {
+                    const contract = await sequelize.models.Contract.findOne({ where: { workspaceId: this.workspaceId, address: log.address?.toLowerCase() } });
+                    if (contract && contract.abi && Array.isArray(contract.abi) && contract.abi.length > 0) {
+                        const { decodeLog } = require('../lib/abi');
+                        const decoded = decodeLog({ ...log, address: log.address?.toLowerCase() }, contract.abi);
+                        if (decoded) {
+                            console.log("decoding receipts succeeded", decoded);
+                            decodedEventName = decoded.name || null;
+                            decodedEventSignature = decoded.signature || null;
+                            // Convert BigNumber-like values to strings
+                            const argsObj = {};
+                            const normalizeArg = (val) => {
+                                try {
+                                    if (typeof val === 'bigint') return val.toString();
+                                    if (Array.isArray(val)) return val.map((v) => normalizeArg(v));
+                                    if (val && typeof val === 'object') {
+                                        if ('toString' in val && typeof val.toString === 'function' && val.toString !== Object.prototype.toString)
+                                            return val.toString();
+                                    }
+                                } catch(_) {}
+                                return val;
+                            };
+                            if (decoded.args && typeof decoded.args === 'object') {
+                                for (const [k, v] of Object.entries(decoded.args)) {
+                                    try {
+                                        argsObj[k] = normalizeArg(v);
+                                    } catch(_) {
+                                        argsObj[k] = v;
+                                    }
+                                }
+                            }
+                            decodedEventArgs = argsObj;
+                        }
+                    }
+                } catch(err) {
+                    console.log("decoding receipts failed", err);
+                }
+
+                processedLogs.push(sanitize({
+                    transactionReceiptId: storedReceipt.id,
+                    workspaceId: this.workspaceId,
+                    address: log.address,
+                    blockHash: log.blockHash,
+                    blockNumber: log.blockNumber || receipt.blockNumber,
+                    data: log.data,
+                    logIndex: log.logIndex,
+                    topics: log.topics,
+                    transactionHash: log.transactionHash,
+                    transactionIndex: log.transactionIndex,
+                    decodedEventName,
+                    decodedEventSignature,
+                    decodedEventArgs,
+                    raw: log.raw
+                }));
+            }
+
+            let storedLogs;
+            try {
+                storedLogs = await sequelize.models.TransactionLog.bulkCreate(processedLogs,
+                    {
+                        ignoreDuplicates: true,
+                        returning: true,
+                        transaction
+                    }
+                );
+            } catch(error) {
+                logger.error(error.message, { location: 'models.transaction.safeCreateReceipt', error: error, receipt, transaction: this });
+                storedLogs = [];
+                for (let i = 0; i < processedLogs.length; i++) {
+                    const log = processedLogs[i];
+                    storedLogs.push([
+                        await sequelize.models.TransactionLog.bulkCreate(
+                            [
+                                sanitize({
+                                    workspaceId: this.workspaceId,
+                                    transactionReceiptId: storedReceipt.id,
+                                    transactionId: this.id,
+                                    blockNumber: log.blockNumber || receipt.blockNumber,
+                                    raw: log.raw
+                                })
+                            ],
+                            {
+                                ignoreDuplicates: true,
+                                returning: true,
+                                transaction
+                            }
+                        )
+                    ]);
+                }
+            }
+
+            // Orbit deposit finalization
+            if (this.requestId) {
+                const orbitDeposit = await sequelize.models.OrbitDeposit.findOne({
+                    where: {
+                        workspaceId: this.workspaceId,
+                        messageIndex: this.requestId
+                    }
+                });
+
+                if (orbitDeposit) {
+                    await orbitDeposit.finalize({
+                        l2TransactionId: this.id,
+                        l2TransactionHash: this.hash
+                    }, transaction);
+                }
+            }
+
+            if (receipt.to && this.data.length > 2) {
+
+                if (receipt.workspace.orbitConfig) {
+                    // Detect orbit withdrawals
+                    for (const log of storedLogs) {
+                        if (isWithdrawalLog(log)) {
+                            const withdrawalData = getWithdrawalData(log, this);
+                            let tokenSymbol, tokenDecimals;
+                            if (withdrawalData.l1Token) {
+                                const parentWorkspace = await receipt.workspace.orbitConfig.getParentWorkspace();
+                                ({ tokenSymbol, tokenDecimals } = await getWithdrawalTokenInfo(withdrawalData.l1Token, parentWorkspace.rpcServer));
+                            }
+
+                            const [createdWithdrawal] = await sequelize.models.OrbitWithdrawal.bulkCreate([
+                                {
+                                    workspaceId: receipt.workspace.id,
+                                    l2TransactionId: this.id,
+                                    l2TransactionHash: this.hash,
+                                    messageNumber: withdrawalData.position,
+                                    to: withdrawalData.destination,
+                                    amount: withdrawalData.amount,
+                                    l1TokenAddress: withdrawalData.l1Token,
+                                    tokenSymbol,
+                                    tokenDecimals,
+                                    timestamp: withdrawalData.timestamp,
+                                    from: withdrawalData.caller
+                                }
+                            ], {
+                                ignoreDuplicates: true,
+                                returning: true,
+                                transaction
+                            });
+
+                            logger.info(`Created withdrawal #${createdWithdrawal.messageNumber} for transaction ${this.hash}`);
+                        }
+                    }
+                }
+
+                for (const orbitChildConfig of receipt.workspace.orbitChildConfigs) {
+                    logger.info(`${receipt.workspace.id} has child ${orbitChildConfig.workspaceId}`)
+
+                    // Detect withdrawal confirmations
+                    if (this.to.toLowerCase() === orbitChildConfig.outboxContract.toLowerCase()) {
+                        logger.info(`Processing outbox transaction executed log for transaction ${this.hash}`);
+
+                        for (const log of storedLogs) {
+                            if (isOutboxTransactionExecutedLog(log)) {
+                                const outboxTransactionExecutedData = getOutboxTransactionExecutedData(log);
+                                const orbitWithdrawal = await sequelize.models.OrbitWithdrawal.findOne({
+                                    where: {
+                                        workspaceId: orbitChildConfig.workspaceId,
+                                        messageNumber: outboxTransactionExecutedData.transactionIndex
+                                    }
+                                });
+
+                                if (!orbitWithdrawal)
+                                    throw new Error('Could not find pending withdrawal');
+
+                                await orbitWithdrawal.finalize(this.id, transaction);
+                            }
+                        }
+                    }
+
+                    // Detect orbit batch operations
+                    if (this.to.toLowerCase() === orbitChildConfig.sequencerInboxContract.toLowerCase()) {
+                        logger.info(`Processing orbit batch operations for transaction ${this.hash}`);
+                        for (const log of storedLogs) {
+                            if (isOrbitBatchDeliveredLog(log)) {
+                                const batchDeliveredData = {
+                                    workspaceId: orbitChildConfig.workspaceId,
+                                    parentChainBlockNumber: receipt.blockNumber,
+                                    parentChainTxHash: this.hash,
+                                    postedAt: this.timestamp,
+                                    confirmationStatus: orbitChildConfig.topParentChainBlockValidationType == 'LATEST' ? 'finalized' : 'pending',
+                                    ...getOrbitBatchDeliveredData(log, this)
+                                };
+                                logger.info(`Processing orbit batch ${batchDeliveredData.batchSequenceNumber} delivered log for transaction ${this.hash}`);
+                                const [createdBatch] = await sequelize.models.OrbitBatch.bulkCreate([batchDeliveredData], {
+                                    ignoreDuplicates: true,
+                                    returning: true,
+                                    transaction
+                                });
+                                await createdBatch.safeUpdateBlocks({
+                                    parentMessageCountShift: orbitChildConfig.parentMessageCountShift,
+                                    transaction
+                                });
+                                logger.info(`Created batch ${createdBatch.id} for transaction ${this.hash}`);
+                            }
+                        }
+                    }
+
+                    // Detect orbit node logs
+                    if (this.to.toLowerCase() === orbitChildConfig.rollupContract.toLowerCase()) {
+                        logger.info(`Processing orbit node logs for transaction ${this.hash} - workspace ${this.workspaceId}`);
+                        for (const log of storedLogs) {
+                            if (isOrbitNodeCreatedLog(log)) {
+                                logger.info(`Processing orbit node created log for transaction ${this.hash}`);
+                                const createdNodeData = {
+                                    workspaceId: orbitChildConfig.workspaceId,
+                                    ...getOrbitCreatedNodeData(log)
+                                };
+                                const [createdNode] = await sequelize.models.OrbitNode.bulkCreate([createdNodeData], {
+                                    ignoreDuplicates: true,
+                                    returning: true,
+                                    transaction
+                                });
+                                logger.info(`Created node ${createdNode.id} for transaction ${this.hash}`);
+                            }
+                            else if (isOrbitNodeConfirmedLog(log)) {
+                                logger.info(`Processing orbit node confirmed log for transaction ${this.hash}`);
+                                const confirmedNodeData = getOrbitConfirmedNodeData(log);
+
+                                const where = { workspaceId: orbitChildConfig.workspaceId };
+                                if (confirmedNodeData.nodeNum)
+                                    where.nodeNum = confirmedNodeData.nodeNum;
+                                if (confirmedNodeData.nodeHash)
+                                    where.nodeHash = confirmedNodeData.nodeHash;
+
+                                const orbitNode = await sequelize.models.OrbitNode.findOne({ where });
+
+                                if (!orbitNode) {
+                                    logger.error(`Orbit node ${confirmedNodeData.nodeNum} not found for transaction ${this.hash}`);
+                                    continue;
+                                }
+                                if (orbitNode.confirmed)
+                                    logger.info(`Node ${orbitNode.nodeNum} already confirmed for transaction ${this.hash}`);
+                                else {
+                                    await orbitNode.confirm(confirmedNodeData, transaction);
+                                    logger.info(`Confirmed node ${orbitNode.id} for transaction ${this.hash}`);
+                                }
+                            }
+                            else if (isOrbitNodeRejectedLog(log)) {
+                                console.log('Node rejected', log);
+                            }
+                        }
+                    }
+                }
+            }
+
+            const tokenTransfers = [];
+            for (let i = 0; i < storedLogs.length; i++) {
+                const log = storedLogs[i];
+                const tokenTransfer = getTokenTransfer(log);
+                if (tokenTransfer && log.id)
+                    tokenTransfers.push(sanitize({
+                        transactionId: this.id,
+                        transactionLogId: log.id,
+                        workspaceId: this.workspaceId,
+                        isReward: false,
+                        ...tokenTransfer
+                    }));
+            }
+
+            const block = await this.getBlock();
+            let toValidator;
+            if (this.type && this.type == 2) {
+                // Use BigNumber for (effectiveGasPrice - baseFeePerGas) * gasUsed
+                const effectiveGasPrice = BigNumber.from(String(receipt.effectiveGasPrice));
+                const baseFeePerGas = BigNumber.from(String(block.baseFeePerGas || 0));
+                const gasUsed = BigNumber.from(String(receipt.gasUsed));
+                toValidator = BigNumber.mul(BigNumber.sub(effectiveGasPrice, baseFeePerGas), gasUsed);
+            } else {
+                // Use BigNumber for gasPrice * gasUsed
+                const gasPrice = BigNumber.from(String(this.gasPrice));
+                const gasUsed = BigNumber.from(String(receipt.gasUsed));
+                toValidator = BigNumber.mul(gasPrice, gasUsed);
+            }
+
+            tokenTransfers.push(sanitize({
+                transactionId: this.id,
+                transactionLogId: null,
+                workspaceId: this.workspaceId,
+                src: this.from,
+                dst: block.miner,
+                amount: BigNumber.toString(toValidator),
+                token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+                tokenId: null,
+                isReward: true
+            }));
+
+            if (this.value) {
+                // Use BigNumber for value comparison
+                const valueBN = BigNumber.from(eToNumber(String(this.value)));
+                if (BigNumber.gt(valueBN, 0n)) {
+                    let dstAddress = this.to;
+                    // If contract creation (to is null), use receipt.contractAddress
+                    if (!dstAddress && receipt.contractAddress) {
+                        dstAddress = receipt.contractAddress;
+                    }
+                    tokenTransfers.push(sanitize({
+                        transactionId: this.id,
+                        transactionLogId: null,
+                        workspaceId: this.workspaceId,
+                        src: this.from,
+                        dst: dstAddress,
+                        amount: BigNumber.toString(valueBN),
+                        token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+                        tokenId: null,
+                        isReward: false
+                    }));
+                }
+            }
+
+            const events = [];
+            if (tokenTransfers.length > 0) {
+                const storedTokenTransfers = await sequelize.models.TokenTransfer.bulkCreate(tokenTransfers, {
+                    ignoreDuplicates: true,
+                    returning: true,
+                    transaction
+                });
+
+                for (let i = 0; i < storedTokenTransfers.length; i++) {
+                    trigger(`private-contractLog;contract=${tokenTransfers[i].address}`, 'new', null);
+                    
+                    // Also publish to public channel for public workspaces
+                    const workspace = await this.getWorkspace();
+                    if (workspace && workspace.public) {
+                        trigger(`public-contractLog;contract=${tokenTransfers[i].address}`, 'new', null);
+                    }
+                }
+
+                for (let i = 0; i < storedTokenTransfers.length; i++) {
+                    const tokenTransfer = storedTokenTransfers[i];
+                    if (!tokenTransfer.id)
+                        continue;
+
+                    const contract = await sequelize.models.Contract.findOne({
+                        where: {
+                            workspaceId: this.workspaceId,
+                            address: tokenTransfer.token
+                        }
+                    });
+                    if (!contract && tokenTransfer.token !== '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee') {
+                        const workspace = await this.getWorkspace();
+                        await workspace.safeCreateOrUpdateContract({
+                            address: tokenTransfer.token,
+                            timestamp: moment(this.timestamp).unix()
+                        }, transaction);
+                    }
+
+                    events.push(sanitize({
+                        workspaceId: this.workspaceId,
+                        tokenTransferId: tokenTransfer.id,
+                        blockNumber: receipt.blockNumber,
+                        timestamp: this.timestamp,
+                        amount: tokenTransfer.amount,
+                        token: tokenTransfer.token,
+                        tokenType: contract ? contract.patterns[0] : null,
+                        src: tokenTransfer.src,
+                        dst: tokenTransfer.dst,
+                        isReward: tokenTransfer.isReward
+                    }));
+                }
+            }
+
+            await sequelize.models.TokenTransferEvent.bulkCreate(events, {
+                ignoreDuplicates: true,
+                transaction
+            });
+
+            await storedReceipt.insertAnalyticEvent(transaction);
+
+            return storedReceipt;
+        });
+    }
+
+    async getFilteredTokenTransfers(page = 1, itemsPerPage = 10, order = 'DESC', orderBy = 'id') {
+        const result = await sequelize.models.TokenTransfer.findAndCountAll({
+            where: { transactionId: this.id, isReward: false },
+            include: {
+                model: sequelize.models.Contract,
+                as: 'contract',
+                attributes: ['tokenSymbol', 'tokenDecimals', 'isToken', 'patterns', 'name', 'tokenName'],
+                include: {
+                    model: sequelize.models.ContractVerification,
+                    as: 'verification',
+                    attributes: ['createdAt']
+                }
+            },
+            offset: (page - 1) * itemsPerPage,
+            limit: itemsPerPage,
+            order: [[orderBy, order]]
+        });
+
+        const tokenTransfers = result.rows.map(t => t.toJSON());
+        const processedTokenTransfers = [];
+
+        const explorer = await sequelize.models.Explorer.findOne({ where: { workspaceId: this.workspaceId } });
+        for (const transfer of tokenTransfers) {
+            const transferCopy = { ...transfer };
+            if (transfer.token === '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee') {
+                // Only inject custom contract object for native token
+                if (explorer) {
+                    transferCopy.contract = {
+                        tokenSymbol: explorer.token || 'ETH',
+                        tokenDecimals: 18,
+                        tokenName: explorer.token || 'Ether'
+                    };
+                }
+            }
+            processedTokenTransfers.push(transferCopy);
+        }
+
+        return {
+            items: processedTokenTransfers,
+            total: result.count
+        };
+    }
+
+    async countTokenTransfers() {
+        const [{ count }] = await sequelize.query(`
+            SELECT COUNT(*)::int
+            FROM token_transfers
+            WHERE "transactionId" = :id
+            AND "workspaceId" = :workspaceId
+        `, {
+            replacements: { id: this.id, workspaceId: this.workspaceId },
+            type: sequelize.QueryTypes.SELECT
+        });
+        return count;
+    }
+
+    getContract() {
+        return sequelize.models.Contract.findOne({
+            where: {
+                workspaceId: this.workspaceId,
+                address: this.to
+            }
+        });
+    }
+
+    updateMethodDetails(methodDetails) {
+        return this.update(sanitize({
+            methodLabel: methodDetails.label,
+            methodName: methodDetails.name,
+            methodSignature: methodDetails.signature
+        }));
+    }
+
+    safeCreateTokenTransfer(tokenTransfer) {
+        return this.createTokenTransfer(sanitize({
+            workspaceId: this.workspaceId,
+            dst: tokenTransfer.dst,
+            src: tokenTransfer.src,
+            amount: tokenTransfer.amount,
+            token: tokenTransfer.token,
+            tokenId: tokenTransfer.tokenId
+        }));
+    }
+
+    updateFailedTransactionError(error) {
+        return this.update({
+            parsedError: error.parsed ? error.message : null,
+            rawError: error.parsed ? null :  error.message
+        });
+    }
+
+    safeUpdateStorage(data) {
+        return this.update({
+            storage: data
+        });
+    }
+
+    async triggerEvents() {
+        const data = {
+            hash: this.hash,
+            state: this.state,
+            blockNumber: this.blockNumber,
+            from: this.from,
+            to: this.to
+        };
+
+        trigger(`private-transactions`, 'new', data);
+        if (this.to)
+            trigger(`private-transactions;address=${this.to}`, 'new', data);
+        
+        // Also publish to public channels for public workspaces
+        const workspace = await this.getWorkspace();
+        if (workspace && workspace.public) {
+            trigger(`public-transactions`, 'new', data);
+            if (this.to)
+                trigger(`public-transactions;address=${this.to}`, 'new', data);
+            trigger(`public-transactions;address=${this.from}`, 'new', data);
+        }
+        
+        return trigger(`private-transactions;address=${this.from}`, 'new', data);
+    };
+
+    safeCreateTransactionTrace(steps) {
+        return sequelize.transaction(async transaction => {
+
+            // Find parent address for each step
+            const findParentAddress = (step, steps) => {
+                const filtered = steps.filter(s => s.depth === step.depth - 1);
+                if (filtered.length === 0) return null;
+                return filtered[filtered.length - 1].address;
+            };
+
+            const augmentedSteps = steps.map(step => ({
+                ...step,
+                workspaceId: this.workspaceId,
+                timestamp: this.timestamp,
+                transactionId: this.id,
+                parentAddress: step.depth === 1 ? this.to : findParentAddress(step, steps)
+            }));
+
+            const tokenTransfers = [];
+            for (const step of augmentedSteps) {
+                // Use BigNumber for value comparison
+                if (step.value) {
+                    const valueBN = BigNumber.from(eToNumber(String(step.value)));
+                    if (BigNumber.gt(valueBN, 0n)) {
+                        tokenTransfers.push(sanitize({
+                            transactionId: this.id,
+                            transactionLogId: null,
+                            workspaceId: this.workspaceId,
+                            src: step.parentAddress,
+                            dst: step.address,
+                            amount: BigNumber.toString(valueBN),
+                            token: '0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+                            tokenId: null,
+                            isReward: false
+                        }));
+                    }
+                }
+            }
+
+            const createdTokenTransfers = await sequelize.models.TokenTransfer.bulkCreate(tokenTransfers, {
+                ignoreDuplicates: true,
+                transaction
+            });
+
+            const tokenTransferEvents = [];
+            for (const tokenTransfer of createdTokenTransfers) {
+                tokenTransferEvents.push(sanitize({
+                    workspaceId: this.workspaceId,
+                    tokenTransferId: tokenTransfer.id,
+                    blockNumber: this.blockNumber,
+                    timestamp: this.timestamp,
+                    amount: tokenTransfer.amount,
+                    token: tokenTransfer.token,
+                    tokenType: null, // This is ok as we are only creating native token transfer events here
+                    src: tokenTransfer.src,
+                    dst: tokenTransfer.dst,
+                    isReward: false
+                }));
+            }
+
+            await sequelize.models.TokenTransferEvent.bulkCreate(tokenTransferEvents, {
+                ignoreDuplicates: true,
+                transaction
+            });
+
+            const contracts = steps
+                .filter(step => step.contractHashedBytecode)
+                .map(step => ({ address: step.address, workspaceId: this.workspaceId }));
+
+            await sequelize.models.Contract.bulkCreate(contracts, {
+                ignoreDuplicates: true,
+                transaction
+            });
+
+            return sequelize.models.TransactionTraceStep.bulkCreate(augmentedSteps, {
+                ignoreDuplicates: true,
+                returning: true,
+                transaction
+            });
+        });
+    }
+
+    async afterCreate(options) {
+        const afterCommitFn = async () => {
+            try {
+                // If method details missing, try to populate from contract ABI
+                if (!this.methodName && this.data && this.data.length > 10) {
+                    const contract = await this.getContract();
+                    console.log("tx contract found:", contract ? "yes" : "no", contract?.abi ? "with ABI" : "no ABI");
+                    if (contract && contract.abi && Array.isArray(contract.abi) && contract.abi.length > 0) {
+                        const { getTransactionMethodDetails, getDecodedInputData } = require('../lib/abi');
+                        const details = getTransactionMethodDetails({ data: this.data }, contract.abi);
+                        console.log("tx method decoding details", details);
+                        if (details && (details.name || details.signature)) {
+                            await this.updateMethodDetails(details);
+                        }
+                        
+                        // Also populate decoded input data if missing
+                        if (!this.decodedInputData) {
+                            const decodedInputData = getDecodedInputData({ data: this.data }, contract.abi);
+                            if (decodedInputData) {
+                                console.log("tx decoded data", decodedInputData);
+                                try {
+                                    await this.update({ decodedInputData });
+                                } catch(updateErr) {
+                                    console.log("Failed to update decodedInputData:", updateErr.message);
+                                    // Try to sanitize the data and update again
+                                    const sanitizedData = JSON.parse(JSON.stringify(decodedInputData, (key, value) => {
+                                        if (typeof value === 'bigint') return value.toString();
+                                        return value;
+                                    }));
+                                    await this.update({ decodedInputData: sanitizedData });
+                                }
+                            }
+                        }
+                    } else {
+                        console.log("No contract ABI found for tx", this.hash, "to", this.to);
+                    }
+                }
+            } catch(err) {
+                console.log("tx method decoding failed", err);
+                
+            }
+            return this.triggerEvents();
+        };
+
+        if (options.transaction)
+            return options.transaction.afterCommit(afterCommitFn);
+        else
+            return afterCommitFn();
+    }
+
+    async isOrbitTransaction() {
+        const workspace = await this.getWorkspace({ include: ['orbitConfig'] });
+        return !!workspace.orbitConfig;
+    }
+
+    async createOrbitState(initialState = 'SUBMITTED') {
+        const workspace = await this.getWorkspace();
+        return workspace.createOrbitTransactionState(this.id, initialState);
+    }
+  }
+  Transaction.init({
+    blockHash: DataTypes.STRING,
+    blockNumber: DataTypes.INTEGER,
+    blockId: DataTypes.INTEGER,
+    chainId: DataTypes.INTEGER,
+    creates: DataTypes.STRING,
+    data: DataTypes.STRING,
+    parsedError: DataTypes.STRING,
+    rawError: DataTypes.JSON,
+    from: {
+        type: DataTypes.STRING,
+        set(value) {
+            this.setDataValue('from', value.toLowerCase());
+        },
+        get() {
+            return this.getDataValue('from') ? this.getDataValue('from').toLowerCase() : null;
+        }
+    },
+    gasLimit: DataTypes.STRING,
+    gasPrice: DataTypes.STRING,
+    hash: DataTypes.STRING,
+    methodDetails: {
+        type: DataTypes.VIRTUAL,
+        get() {
+            return getTransactionMethodDetails(this, this.contract && this.contract.abi);
+        }
+    },
+    nonce: DataTypes.INTEGER,
+    r: DataTypes.STRING,
+    s: DataTypes.STRING,
+    timestamp: {
+        type: DataTypes.DATE,
+        set(value) {
+            if (String(value).length > 10)
+              this.setDataValue('timestamp', moment(value).format());
+            else
+              this.setDataValue('timestamp', moment.unix(value).format());
+        }
+    },
+    to: {
+        type: DataTypes.STRING,
+        set(value) {
+            this.setDataValue('to', value.toLowerCase());
+        },
+        get() {
+            return this.getDataValue('to') ? this.getDataValue('to').toLowerCase() : null;
+        }
+    },
+    transactionIndex: DataTypes.INTEGER,
+    type: DataTypes.INTEGER,
+    v: DataTypes.INTEGER,
+    value: {
+        type: DataTypes.STRING,
+        set(value) {
+            this.setDataValue('value', value.toString(10));
+        },
+        get() {
+            return this.getDataValue('value') ? this.getDataValue('value').toString(10) : null
+        }
+    },
+    storage: DataTypes.JSON,
+    raw: DataTypes.JSON,
+    formattedBalanceChanges: {
+        type: DataTypes.VIRTUAL,
+        get() {
+            if (this.tokenBalanceChanges) {
+                return this.tokenBalanceChanges.reduce((r, a) => {
+                    r[a.token] = r[a.token] || [];
+                    r[a.token].push(a);
+                    return r;
+                }, Object.create(null));
+            }
+            else
+                return {};
+        }
+    },
+    workspaceId: DataTypes.INTEGER,
+    state: DataTypes.ENUM('syncing', 'ready'),
+    isReady: {
+        type: DataTypes.VIRTUAL,
+        get() {
+            return this.getDataValue('state') === 'ready';
+        }
+    },
+    isSyncing: {
+        type: DataTypes.VIRTUAL,
+        get() {
+            return this.getDataValue('state') === 'syncing';
+        }
+    },
+    maxFeePerGas: {
+        type: DataTypes.STRING,
+        get() {
+            return String(this.getDataValue('maxFeePerGas') || this.getDataValue('raw.maxFeePerGas'));
+        }
+    },
+    maxPriorityFeePerGas: {
+        type: DataTypes.STRING,
+        get() {
+            return String(this.getDataValue('maxPriorityFeePerGas') || this.getDataValue('raw.maxPriorityFeePerGas'));
+        }
+    },
+    gas: {
+        type: DataTypes.STRING,
+        get() {
+            return String(this.getDataValue('gas') || this.getDataValue('raw.gas'));
+        }
+    },
+    accessList: {
+        type: DataTypes.JSON,
+        get() {
+            return this.getDataValue('accessList') || this.getDataValue('raw.accessList');
+        }
+    },
+    decodedInputData: DataTypes.JSON,
+    yParity: {
+        type: DataTypes.BOOLEAN,
+        get() {
+            return this.getDataValue('yParity') || this.getDataValue('raw.yParity');
+        },
+        set(value) {
+            const _val = value == '0x1' ? true : false;
+            this.setDataValue('yParity', _val);
+        }
+    },
+    blobVersionedHashes: {
+        type: DataTypes.JSON,
+        get() {
+            return this.getDataValue('blobVersionedHashes') || this.getDataValue('raw.blobVersionedHashes');
+        }
+    },
+    maxFeePerBlobGas: {
+        type: DataTypes.STRING,
+        get() {
+            return this.getDataValue('maxFeePerBlobGas') || this.getDataValue('raw.maxFeePerBlobGas');
+        }
+    },
+    requestId: DataTypes.INTEGER
+  }, {
+    hooks: {
+        afterBulkCreate(transactions, options) {
+            return Promise.all(transactions.map(t => t.afterCreate(options)));
+        },
+        afterCreate(transaction, options) {
+            return transaction.afterCreate(options);
+        },
+        afterSave(transaction, options) {
+            return transaction.afterCreate(options);
+        }
+    },
+    sequelize,
+    modelName: 'Transaction',
+    tableName: 'transactions'
+  });
+  return Transaction;
+};
