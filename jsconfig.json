@@ -1,0 +1,18 @@
+{
+    "compilerOptions": {
+      "target": "es2015",
+      "module": "esnext",
+<<<<<<< Updated upstream
+=======
+      "ignoreDeprecations": "6.0",
+>>>>>>> Stashed changes
+      "baseUrl": "./src",
+      "paths": {
+        "@/*": ["src/components/*"]
+      }
+    },
+    "include": [
+      "src/**/*.vue",
+      "src/**/*.js"
+    ]
+}
